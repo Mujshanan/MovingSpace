@@ -1,0 +1,45 @@
+name: Lean 4 verification
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/lean.yml"
+      - "formal/**"
+  pull_request:
+    paths:
+      - ".github/workflows/lean.yml"
+      - "formal/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lean-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Lean 4.19.0
+        uses: leanprover/lean-action@v1
+        with:
+          version: leanprover/lean4:v4.19.0
+          use-mathlib-cache: false
+
+      - name: Verify Lean version
+        run: lean --version
+
+      - name: Build project
+        run: lake build
+        working-directory: formal
+
+      - name: Check for unfinished proofs
+        run: |
+          if grep -R -nE '\\b(sorry|admit)\\b' --include='*.lean' .; then
+            echo "Unfinished proof markers found"
+            exit 1
+          fi
+        working-directory: formal
