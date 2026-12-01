@@ -2,7 +2,7 @@ name: Lean 4 verification
 
 on:
   push:
-    branches: [main]
+    branches: [main, "formal/**"]
     paths:
       - ".github/workflows/lean.yml"
       - "formal/**"
@@ -18,7 +18,7 @@ permissions:
 jobs:
   lean-build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -34,6 +34,13 @@ jobs:
           lean --version
           lake --version
 
+      - name: Resolve dependencies and fetch mathlib cache
+        run: |
+          source "$HOME/.elan/env"
+          lake update
+          lake exe cache get
+        working-directory: formal
+
       - name: Build project
         run: |
           source "$HOME/.elan/env"
@@ -42,7 +49,7 @@ jobs:
 
       - name: Check for unfinished proofs
         run: |
-          if grep -R -nE '\\b(sorry|admit)\\b' --include='*.lean' .; then
+          if grep -R -nE '\b(sorry|admit)\b' --include='*.lean' .; then
             echo "Unfinished proof markers found"
             exit 1
           fi
