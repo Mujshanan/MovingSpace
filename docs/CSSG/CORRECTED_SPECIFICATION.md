@@ -127,14 +127,18 @@ are retained, it is generally non-faithful. Fibers are at least preorders under
 certificate tightness; they are lattices only if certificate operations are
 closed and preserve interpreter soundness and all morphism conditions.
 
-A non-fullness witness: source and target are singleton cells with
-\(m_{\rm safe}=1/2\), all strata true, zero Lipschitz certificates, source
-\(K=2I,\kappa=2\), target \(K'=I,\kappa'=1\). The unique base map is a
-SpecGeom morphism but violates \(\kappa'\geq\kappa\), so it has no CSSG lift.
+A non-fullness witness: let source and target both have configuration space
+\([0,1]\), the Euclidean metric, full geometric stratum, all other strata true,
+and \(m_{\rm safe}=1/2\). Set \(C=C'=1\), \(K=2I,\kappa=2\) on the source
+and \(K'=I,\kappa'=1\) on the target. The identity base map is a SpecGeom
+morphism, but it violates the required modulus monotonicity
+\(\kappa'\geq\kappa\), so it has no CSSG lift. Both cells have positive
+finite certified excursions, so this witness does not rely on a zero-excursion
+edge case.
 
 A forward-not-reflecting witness: \(\phi(t)=|t|\) from \([-1,1]\), source
 geometric stratum \([0,1]\), to target space and stratum \([0,1]\). Use
-constant identical stiffness/certificate data \(K=2I,\kappa=2,C=0\).
+constant identical stiffness/certificate data \(K=2I,\kappa=2,C=1\).
 This gives a forward-preserving lift, but \(-1/2\) is outside the source
 stratum and maps inside the target stratum.
 
