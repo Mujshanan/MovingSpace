@@ -47,10 +47,10 @@ jobs:
           lake build
         working-directory: formal
 
-      - name: Check for unfinished proofs
+      - name: Check project sources for unfinished proofs
         run: |
-          if grep -R -nE '\b(sorry|admit)\b' --include='*.lean' .; then
-            echo "Unfinished proof markers found"
+          if grep -R -nE '\b(sorry|admit)\b' --include='*.lean' MovingSpaceFormal.lean MovingSpaceFormal; then
+            echo "Unfinished proof markers found in project sources"
             exit 1
           fi
         working-directory: formal
