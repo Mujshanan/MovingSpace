@@ -38,9 +38,9 @@ thresholds are never proof hypotheses and never influence verifier validity.
 - [x] Gate rejection is represented as FILTERED, not mathematical failure.
 - [x] Gate admission alone cannot produce CERTIFIED.
 - [x] Verifier evidence is represented by proof-bearing obligations.
-- [ ] Correctly state that a Gate label alone determines neither soundness nor
-      unsoundness of a candidate.
-- [ ] Route both FILTERED and NOT_CERTIFIED outcomes to the Fallback.
+- [x] Prove that either Gate label can coexist with sound and unsound
+      candidate/error-bound examples; make no statistical-performance claim.
+- [x] Route both FILTERED and NOT_CERTIFIED outcomes to the Fallback.
 - [ ] State and prove fallback success only under explicit fallback-solver
       assumptions; routing alone is not a solver correctness theorem.
 
