@@ -48,7 +48,8 @@ thresholds are never proof hypotheses and never influence verifier validity.
 
 | Commit | Build | Unfinished-proof check | Interpretation |
 |---|---|---|---|
-| `d49cdbc88b8cb804a2ef8a1862ecb1735330353e` | PASS | PASS | Pre-extension baseline only |\n| `035efbeabe2929539ee70c3c87e3da38b59f0314` | PASS | PASS | Run 46841779788; CSSG + boundary modules compiled |
+| `d49cdbc88b8cb804a2ef8a1862ecb1735330353e` | PASS | PASS | Pre-extension baseline only |
+| `035efbeabe2929539ee70c3c87e3da38b59f0314` | PASS | PASS | Run 46841779788; CSSG + boundary modules compiled |
 
 A successful run on an earlier commit does not verify later changes. The
 operator theorem is limited to bounded linear maps on one real normed space;
