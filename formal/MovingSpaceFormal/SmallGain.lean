@@ -107,6 +107,9 @@ theorem dc03n_two_node_linear_small_gain
   have hy₁eq : y₁ = 0 := by
     by_contra hne
     have hy₁pos : 0 < y₁ := lt_of_le_of_ne hy₁ (Ne.symm hne)
+    have hstrict :
+        0 < ((1 - q₀) * (1 - a₂) - g₁₂ * g₂₁) * y₁ :=
+      mul_pos (sub_pos.mpr hsg) hy₁pos
     nlinarith
   have hy₂eq : y₂ = 0 := by
     by_contra hne
