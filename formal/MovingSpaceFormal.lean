@@ -3,6 +3,7 @@ import MovingSpaceFormal.Compactness
 import DC03NConv
 import GacfDc.CSSG
 import GacfDc.CSSGExamples
+import GacfDc.CSSGDiagonal
 import GacfDc.CertificationBoundary
 
 namespace MovingSpaceFormal
