@@ -133,9 +133,10 @@ theorem operator_contraction_error_bound
         add_le_add_left hContract _
   have hNumerator :
       (1 - eta) * ‖uStar - uHat‖ ≤ ‖L (f - K uHat)‖ := by
-    linarith
+    nlinarith [hNorm]
   have hDenominator : 0 < 1 - eta := by
     linarith
-  exact (le_div_iff₀ hDenominator).2 hNumerator
+  apply (le_div_iff₀ hDenominator).2
+  simpa [mul_comm] using hNumerator
 
 end GacfDc.CSSG
