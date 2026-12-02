@@ -27,9 +27,9 @@ thresholds are never proof hypotheses and never influence verifier validity.
 - [x] Add operator-norm contraction error theorem for bounded linear maps on
       one real normed space.
 - [x] Keep scalar and operator theorem hypotheses distinct.
-- [ ] Compile the new modules on the current branch.
-- [ ] Resolve all compiler errors without `sorry`, `admit`, or unapproved axioms.
-- [ ] Confirm the full project build and unfinished-proof CI checks pass.
+- [x] Compile the new modules on the current branch (commit `035efbe`).
+- [x] Resolve compiler issues without `sorry`, `admit`, or unapproved axioms.
+- [x] Confirm the full project build and unfinished-proof CI checks pass.
 - [ ] Add concrete regression examples for scalar and operator certificates.
 
 ## Architecture checklist
@@ -48,7 +48,7 @@ thresholds are never proof hypotheses and never influence verifier validity.
 
 | Commit | Build | Unfinished-proof check | Interpretation |
 |---|---|---|---|
-| `d49cdbc88b8cb804a2ef8a1862ecb1735330353e` | PASS | PASS | Pre-extension baseline only |
+| `d49cdbc88b8cb804a2ef8a1862ecb1735330353e` | PASS | PASS | Pre-extension baseline only |\n| `035efbeabe2929539ee70c3c87e3da38b59f0314` | PASS | PASS | Run 46841779788; CSSG + boundary modules compiled |
 
 A successful run on an earlier commit does not verify later changes. The
 operator theorem is limited to bounded linear maps on one real normed space;
