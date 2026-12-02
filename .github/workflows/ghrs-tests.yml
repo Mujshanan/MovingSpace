@@ -57,7 +57,7 @@ jobs:
       - name: Reject unfinished proofs
         working-directory: formal
         run: |
-          if grep -R -nE '\b(sorry|admit)\b' --include='*.lean' .; then
+          if grep -R -nE '\b(sorry|admit)\b' --include='*.lean' --exclude-dir='.lake' .; then
             echo "Unfinished proof markers found"
             exit 1
           fi
