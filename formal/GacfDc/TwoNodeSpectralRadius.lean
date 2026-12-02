@@ -142,13 +142,13 @@ theorem exists_eigenpair_spectralRadius
     exact hab.symm
   by_cases hab0 : a * b = 0
   · rcases mul_eq_zero.mp hab0 with ha0 | hb0
-    · have hr : r = 0 := by nlinarith [hrs]
+    · have hr : r = 0 := by nlinarith [hrsq]
       refine ⟨0, 1, Or.inr one_ne_zero, ?_, ?_⟩
       · change a * 1 = r * 0
         simp [ha0, hr]
       · change b * 0 = r * 1
         simp [hr]
-    · have hr : r = 0 := by nlinarith [hrs]
+    · have hr : r = 0 := by nlinarith [hrsq]
       refine ⟨1, 0, Or.inl one_ne_zero, ?_, ?_⟩
       · change a * 0 = r * 1
         simp [hr]
@@ -157,11 +157,11 @@ theorem exists_eigenpair_spectralRadius
   · have hrne : r ≠ 0 := by
       intro hzero
       apply hab0
-      nlinarith [hrs]
+      nlinarith [hrsq]
     have hr : 0 < r := lt_of_le_of_ne hr0 (Ne.symm hrne)
     refine ⟨r, b, Or.inl (ne_of_gt hr), ?_, ?_⟩
     · change a * b = r * r
-      nlinarith [hrs]
+      nlinarith [hrsq]
     · change b * r = r * b
       ring
 
