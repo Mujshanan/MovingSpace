@@ -1,4 +1,5 @@
 import MovingSpaceFormal.SmallGain
+import GacfDc.CSSG
 import GacfDc.CertificationBoundary
 
 namespace MovingSpaceFormal
