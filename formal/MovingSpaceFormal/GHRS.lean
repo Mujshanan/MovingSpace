@@ -1,3 +1,5 @@
+import Mathlib
+
 namespace MovingSpaceFormal
 namespace GHRS
 
@@ -106,13 +108,113 @@ theorem concrete_drift_budget
     d ≤ BW := by
   exact le_trans hdw (le_trans hpass hbudget)
 
-/-- A GHRS horizon/slack pass implies non-negative concrete reserve. -/
-theorem concrete_reserve_nonnegative
-    (encodedReserve concreteReserve : Nat)
-    (hdom : encodedReserve ≤ concreteReserve)
-    (hpass : 0 ≤ encodedReserve) :
-    0 ≤ concreteReserve := by
-  omega
+/--
+A workflow contract contains both directions needed for a genuine
+instantiation: valid concrete steps are encoded, and every accepted
+encoded gate/verification pair has a concrete workflow realization.
+The realization field is an application-specific obligation, not a
+consequence of the abstract GHRS transition theorem.
+-/
+structure WorkflowContract (X R P E : Type) (C : Config P) where
+  alpha : X → P
+  lift : R → P → P
+  stepW : X → R → X → Prop
+  admissible : X → R → X → Prop
+  evidence : X → R → X → E → Prop
+  claimsSound : X → R → X → E → Prop
+  marginW : X → R → X → Nat
+  horizonCostW : X → R → X → Nat
+  driftW : X → R → X → Nat
+  gate_sound : ∀ x r x' ε,
+    admissible x r x' →
+    evidence x r x' ε →
+    C.progress (alpha x) (alpha x') ∧
+      C.compatible (alpha x) (alpha x')
+  verifier_sound : ∀ x r x' ε,
+    evidence x r x' ε →
+    C.verified (alpha x) (alpha x')
+  evidence_sound : ∀ x r x' ε,
+    evidence x r x' ε →
+    admissible x r x' ∧ claimsSound x r x' ε
+  transition_preserved : ∀ x r x',
+    stepW x r x' →
+    lift r (alpha x) = alpha x'
+  margin_bound : ∀ x r x' ε,
+    stepW x r x' →
+    admissible x r x' →
+    evidence x r x' ε →
+    marginW x r x' ≤ C.margin (alpha x)
+  horizon_bound : ∀ x r x' ε,
+    stepW x r x' →
+    admissible x r x' →
+    evidence x r x' ε →
+    horizonCostW x r x' ≤ C.horizonCost (alpha x)
+  drift_bound : ∀ x r x' ε,
+    stepW x r x' →
+    admissible x r x' →
+    evidence x r x' ε →
+    driftW x r x' ≤ C.driftCost (alpha x)
+  realization : ∀ x r,
+    C.progress (alpha x) (lift r (alpha x)) →
+    C.compatible (alpha x) (lift r (alpha x)) →
+    C.verified (alpha x) (lift r (alpha x)) →
+    ∃ x' ε,
+      stepW x r x' ∧ admissible x r x' ∧ evidence x r x' ε
+
+/-- A valid concrete transition supplies all three encoded gate checks. -/
+theorem concrete_step_checks
+    {X R P E : Type} {C : Config P}
+    (W : WorkflowContract X R P E C)
+    (x : X) (r : R) (x' : X) (ε : E)
+    (hstep : W.stepW x r x')
+    (hadm : W.admissible x r x')
+    (hevid : W.evidence x r x' ε) :
+    C.progress (W.alpha x) (W.lift r (W.alpha x)) ∧
+    C.compatible (W.alpha x) (W.lift r (W.alpha x)) ∧
+    C.verified (W.alpha x) (W.lift r (W.alpha x)) := by
+  have htarget := W.transition_preserved x r x' hstep
+  obtain ⟨hp, hc⟩ := W.gate_sound x r x' ε hadm hevid
+  have hv := W.verifier_sound x r x' ε hevid
+  exact ⟨by simpa [htarget] using hp,
+    by simpa [htarget] using hc,
+    by simpa [htarget] using hv⟩
+
+/-- The contract's three resource inequalities are conservative. -/
+theorem concrete_costs_bounded
+    {X R P E : Type} {C : Config P}
+    (W : WorkflowContract X R P E C)
+    (x : X) (r : R) (x' : X) (ε : E)
+    (hstep : W.stepW x r x')
+    (hadm : W.admissible x r x')
+    (hevid : W.evidence x r x' ε) :
+    W.marginW x r x' ≤ C.margin (W.alpha x) ∧
+    W.horizonCostW x r x' ≤ C.horizonCost (W.alpha x) ∧
+    W.driftW x r x' ≤ C.driftCost (W.alpha x) := by
+  exact ⟨W.margin_bound x r x' ε hstep hadm hevid,
+    W.horizon_bound x r x' ε hstep hadm hevid,
+    W.drift_bound x r x' ε hstep hadm hevid⟩
+
+/--
+Every encoded transition whose structural and independent-verification
+checks pass has a real workflow witness, provided the instantiation's
+explicit realization/reflection obligation holds.
+-/
+theorem accepted_encoded_step_has_workflow_witness
+    {X R P E : Type} {C : Config P}
+    (W : WorkflowContract X R P E C)
+    (x : X) (r : R) (s w : Nat)
+    (hchecks : Checks C (W.lift r) (W.alpha x) s w) :
+    ∃ x' ε,
+      W.stepW x r x' ∧
+      W.alpha x' = W.lift r (W.alpha x) ∧
+      W.admissible x r x' ∧
+      W.evidence x r x' ε ∧
+      W.claimsSound x r x' ε := by
+  obtain ⟨x', ε, hstep, hadm, hevid⟩ :=
+    W.realization x r hchecks.1 hchecks.2.1 hchecks.2.2.1
+  have htarget := W.transition_preserved x r x' hstep
+  have hclaims := (W.evidence_sound x r x' ε hevid).2
+  exact ⟨x', ε, hstep, htarget.symm, hadm, hevid, hclaims⟩
 
 end GHRS
 end MovingSpaceFormal
