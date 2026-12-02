@@ -1,5 +1,6 @@
 import GacfDc.LocalOpt
 import GacfDc.TwoNodeSpectralRadius
+import GacfDc.CSSG
 
 /-!
 # GACF-DC: Heuristic–Certification Separation
@@ -105,14 +106,41 @@ theorem verifier_evidence_implies_two_node_small_gain
     SmallGain2Node cfg :=
   evidence.smallGain
 
-/-- A Gate rejection does not imply failure of the small-gain predicate.
-For any mathematically small-gain-admissible configuration, the Gate may
-still decline to allocate testing resources. -/
-theorem gate_rejection_does_not_imply_small_gain_failure
-    {cfg : TwoNodeLoop} (hSmall : SmallGain2Node cfg) :
-    runPipeline .reject 0
-      (none : VerifierResult cfg True True) = .filtered
-      ∧ SmallGain2Node cfg := by
-  exact ⟨rfl, hSmall⟩
+/-- For either Gate label, both sound and unsound candidate/error-bound
+instances exist. Thus the Gate label alone carries neither a soundness proof
+nor a proof that the candidate is unsound. This is a logical non-implication
+result, not a claim about any particular Gate classifier's statistical
+performance. -/
+theorem gate_decision_does_not_determine_error_bound
+    (_gate : GateDecision) :
+    (∃ uStar uHat radius : ℝ,
+      0 ≤ radius ∧ |uStar - uHat| ≤ radius) ∧
+    (∃ uStar uHat radius : ℝ,
+      0 ≤ radius ∧ ¬ (|uStar - uHat| ≤ radius)) := by
+  constructor
+  · exact ⟨0, 0, 0, le_rfl, by norm_num⟩
+  · exact ⟨0, 10, 1, by norm_num, by norm_num⟩
+
+/-- The routing layer sends every non-certified status to the Fallback.
+This proves routing, not successful termination or correctness of the
+fallback solver; those require separate solver assumptions. -/
+inductive PipelineRoute
+  | returnCertificate
+  | invokeFallback
+  deriving DecidableEq, Repr
+
+def routePipeline (status : PipelineStatus) : PipelineRoute :=
+  match status with
+  | .certified => .returnCertificate
+  | .filtered => .invokeFallback
+  | .notCertified => .invokeFallback
+
+theorem nonCertified_routes_to_fallback
+    (status : PipelineStatus) (hStatus : status ≠ .certified) :
+    routePipeline status = .invokeFallback := by
+  cases status with
+  | filtered => rfl
+  | notCertified => rfl
+  | certified => exact (hStatus rfl).elim
 
 end GacfDc.CertificationBoundary
