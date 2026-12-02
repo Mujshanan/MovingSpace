@@ -97,6 +97,123 @@ theorem eigenvalue_sq_eq_cycleRatio
         λ ^ 2 = (g12 / d1) * (g21 / d2) := hcoeff.symm
         _ = g12 * g21 / (d1 * d2) := by field_simp
 
+
+/-- The product of the normalized off-diagonal entries is the cycle ratio. -/
+theorem normalizedProduct_eq_cycleRatio
+    (d1 d2 g12 g21 : ℝ) (hd1 : 0 < d1) (hd2 : 0 < d2) :
+    (g12 / d1) * (g21 / d2) = cycleRatio d1 d2 g12 g21 := by
+  unfold cycleRatio
+  field_simp
+
+/-- The positive square-root eigenvalue exists, including the degenerate
+zero-product case. -/
+theorem exists_eigenpair_spectralRadius
+    (d1 d2 g12 g21 : ℝ)
+    (hd1 : 0 < d1) (hd2 : 0 < d2)
+    (hg12 : 0 ≤ g12) (hg21 : 0 ≤ g21) :
+    ∃ y1 y2 : ℝ,
+      IsEigenpair d1 d2 g12 g21
+        (twoNodeSpectralRadius d1 d2 g12 g21) y1 y2 := by
+  let a : ℝ := g12 / d1
+  let b : ℝ := g21 / d2
+  let r : ℝ := twoNodeSpectralRadius d1 d2 g12 g21
+  have ha : 0 ≤ a := div_nonneg hg12 (le_of_lt hd1)
+  have hb : 0 ≤ b := div_nonneg hg21 (le_of_lt hd2)
+  have hab : a * b = cycleRatio d1 d2 g12 g21 := by
+    dsimp [a, b]
+    exact normalizedProduct_eq_cycleRatio d1 d2 g12 g21 hd1 hd2
+  have hr0 : 0 ≤ r := by
+    dsimp [r, twoNodeSpectralRadius]
+    exact Real.sqrt_nonneg _
+  have hrsq : r ^ 2 = a * b := by
+    dsimp [r]
+    rw [spectralRadius_sq d1 d2 g12 g21 hd1 hd2 hg12 hg21]
+    exact hab.symm
+  by_cases hab0 : a * b = 0
+  · rcases mul_eq_zero.mp hab0 with ha0 | hb0
+    · have hr : r = 0 := by nlinarith [hrs]
+      refine ⟨0, 1, Or.inr one_ne_zero, ?_, ?_⟩
+      · change a * 1 = r * 0
+        simp [ha0, hr]
+      · change b * 0 = r * 1
+        simp [hr]
+    · have hr : r = 0 := by nlinarith [hrs q]
+      refine ⟨1, 0, Or.inl one_ne_zero, ?_, ?_⟩
+      · change a * 0 = r * 1
+        simp [hr]
+      · change b * 1 = r * 0
+        simp [hb0, hr]
+  · have hr : 0 < r := lt_of_le_of_ne hr0 (Ne.symm (by
+      intro h
+      apply hab0
+      nlinarith [hrs q]))
+    refine ⟨r, b, Or.inl (ne_of_gt hr), ?_, ?_⟩
+    · change a * b = r * r
+      nlinarith [hrs]
+    · change b * r = r * b
+      ring
+
+/-- The absolute value of every real eigenvalue is the closed-form radius. -/
+theorem eigenvalue_abs_eq_spectralRadius
+    (d1 d2 g12 g21 λ y1 y2 : ℝ)
+    (hd1 : 0 < d1) (hd2 : 0 < d2)
+    (hg12 : 0 ≤ g12) (hg21 : 0 ≤ g21)
+    (hEig : IsEigenpair d1 d2 g12 g21 λ y1 y2) :
+    |λ| = twoNodeSpectralRadius d1 d2 g12 g21 := by
+  have hλ := eigenvalue_sq_eq_cycleRatio
+    d1 d2 g12 g21 λ y1 y2 hd1 hd2 hEig
+  have hr := spectralRadius_sq d1 d2 g12 g21 hd1 hd2 hg12 hg21
+  have hnonneg := Real.sqrt_nonneg (cycleRatio d1 d2 g12 g21)
+  unfold twoNodeSpectralRadius
+  nlinarith [sq_abs λ]
+
+/-- The set of absolute values of real eigenvalues of the normalized
+two-node operator is the singleton containing the closed-form radius. -/
+def eigenvalueAbsSet (d1 d2 g12 g21 : ℝ) : Set ℝ :=
+  {x | ∃ λ y1 y2, IsEigenpair d1 d2 g12 g21 λ y1 y2 ∧ x = |λ|}
+
+theorem eigenvalueAbsSet_eq_singleton
+    (d1 d2 g12 g21 : ℝ)
+    (hd1 : 0 < d1) (hd2 : 0 < d2)
+    (hg12 : 0 ≤ g12) (hg21 : 0 ≤ g21) :
+    eigenvalueAbsSet d1 d2 g12 g21 =
+      {twoNodeSpectralRadius d1 d2 g12 g21} := by
+  ext x
+  constructor
+  · rintro ⟨λ, y1, y2, hEig, rfl⟩
+    exact eigenvalue_abs_eq_spectralRadius
+      d1 d2 g12 g21 λ y1 y2 hd1 hd2 hg12 hg21 hEig
+  · intro hx
+    have hx' : x = twoNodeSpectralRadius d1 d2 g12 g21 := by
+      simpa using hx
+    subst x
+    obtain ⟨y1, y2, hEig⟩ :=
+      exists_eigenpair_spectralRadius d1 d2 g12 g21
+        hd1 hd2 hg12 hg21
+    exact ⟨twoNodeSpectralRadius d1 d2 g12 g21, y1, y2,
+      hEig, by
+        have hr0 : 0 ≤ twoNodeSpectralRadius d1 d2 g12 g21 :=
+          Real.sqrt_nonneg _
+        exact abs_of_nonneg hr0⟩
+
+/-- Spectral radius defined as the supremum of absolute values of real
+eigenvalues of the normalized two-node operator. -/
+noncomputable def realSpectralRadius (d1 d2 g12 g21 : ℝ) : ℝ :=
+  sSup (eigenvalueAbsSet d1 d2 g12 g21)
+
+/-- The actual real-eigenvalue spectral radius equals the square-root
+cycle-gain formula. -/
+theorem realSpectralRadius_eq
+    (d1 d2 g12 g21 : ℝ)
+    (hd1 : 0 < d1) (hd2 : 0 < d2)
+    (hg12 : 0 ≤ g12) (hg21 : 0 ≤ g21) :
+    realSpectralRadius d1 d2 g12 g21 =
+      twoNodeSpectralRadius d1 d2 g12 g21 := by
+  unfold realSpectralRadius
+  rw [eigenvalueAbsSet_eq_singleton d1 d2 g12 g21
+    hd1 hd2 hg12 hg21]
+  simp
+
 /-- The square root in the closed-form radius squares to the cycle ratio. -/
 theorem spectralRadius_sq
     (d1 d2 g12 g21 : ℝ)
