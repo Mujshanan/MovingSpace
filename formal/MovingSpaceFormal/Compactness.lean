@@ -14,6 +14,7 @@ theorem compact_sequence_has_convergent_subsequence
     (hx : ∀ n, x n ∈ K) :
     ∃ l : ℕ → ℕ, StrictMono l ∧
       ∃ a ∈ K, Tendsto (fun n => x (l n)) atTop (𝓝 a) := by
-  exact hK.tendsto_subseq hx
+  rcases hK.tendsto_subseq hx with ⟨a, ha, l, hl, hlim⟩
+  exact ⟨l, hl, a, ha, by simpa [Function.comp] using hlim⟩
 
 end MovingSpaceFormal
