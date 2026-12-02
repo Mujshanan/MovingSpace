@@ -1,4 +1,5 @@
 import MovingSpaceFormal.GHRS
+import MovingSpaceFormal.GHRS.CappedSlack
 
 namespace MovingSpaceFormal
 
