@@ -60,15 +60,15 @@ theorem eigenvalue_sq_eq_cycleRatio
       · exact h
     subst y1
     have hg12zero : g12 / d1 = 0 := by
-      have := h₁
-      simp [hy2] at this
-      exact this
+      have hmul : (g12 / d1) * y2 = 0 := by simpa [hy1] using h₁
+      exact (mul_eq_zero.mp hmul).resolve_right hy2
     have hλzero : λ = 0 := by
       have := h₂
       simp at this
       exact (mul_eq_zero.mp this).resolve_right hy2
     rw [hλzero, cycleRatio]
-    simp [hg12zero]
+    field_simp at hg12zero ⊢
+    nlinarith
   · by_cases hy2 : y2 = 0
     · subst y2
       have hλzero : λ = 0 := by
@@ -76,11 +76,12 @@ theorem eigenvalue_sq_eq_cycleRatio
         simp at this
         exact (mul_eq_zero.mp this).resolve_right hy1
       have hg21zero : g21 / d2 = 0 := by
-        have := h₂
-        simp [hλzero] at this
-        exact this
+        have hmul : (g21 / d2) * y1 = 0 := by
+          simpa [hλzero] using h₂
+        exact (mul_eq_zero.mp hmul).resolve_right hy1
       rw [hλzero, cycleRatio]
-      simp [hg21zero]
+      field_simp at hg21zero ⊢
+      nlinarith
     · have hmul : (g12 / d1) * (g21 / d2) * y1 =
           λ ^ 2 * y1 := by
         calc
@@ -90,10 +91,11 @@ theorem eigenvalue_sq_eq_cycleRatio
           _ = λ * (λ * y1) := by rw [h₁]
           _ = λ ^ 2 * y1 := by ring
       have hcoeff : (g12 / d1) * (g21 / d2) = λ ^ 2 :=
-        (mul_left_cancel₀ hy1 hmul).symm
+        mul_right_cancel₀ hy1 hmul
       rw [cycleRatio]
-      field_simp
-      nlinarith [hcoeff]
+      calc
+        λ ^ 2 = (g12 / d1) * (g21 / d2) := hcoeff.symm
+        _ = g12 * g21 / (d1 * d2) := by field_simp
 
 /-- The square root in the closed-form radius squares to the cycle ratio. -/
 theorem spectralRadius_sq
