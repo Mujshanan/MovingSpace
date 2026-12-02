@@ -17,4 +17,20 @@ theorem compact_sequence_has_convergent_subsequence
   rcases hK.tendsto_subseq hx with ⟨a, ha, l, hl, hlim⟩
   exact ⟨l, hl, a, ha, by simpa [Function.comp] using hlim⟩
 
+/--
+Order is preserved when two real sequences converge and the pointwise
+inequality holds. This is the scalar limit-passage lemma needed for the
+recurrence after the common finite-network subsequence has been extracted.
+-/
+theorem le_of_tendsto_add
+    {a b c : ℕ → ℝ} {A B C : ℝ}
+    (ha : Tendsto a atTop (𝓝 A))
+    (hb : Tendsto b atTop (𝓝 B))
+    (hc : Tendsto c atTop (𝓝 C))
+    (habc : ∀ n, a n ≤ b n + c n) :
+    A ≤ B + C := by
+  have hbc : Tendsto (fun n => b n + c n) atTop (𝓝 (B + C)) :=
+    hb.add hc
+  exact le_of_tendsto_of_tendsto' ha hbc habc
+
 end MovingSpaceFormal
