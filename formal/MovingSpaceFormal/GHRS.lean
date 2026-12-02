@@ -34,6 +34,8 @@ def Checks (C : Config P) (r : P → P) (u : P)
   C.progress u (r u) ∧
   C.compatible u (r u) ∧
   C.verified u (r u) ∧
+  s ≤ C.horizon ∧
+  w ≤ C.driftBudget ∧
   C.margin u ≤ s ∧
   C.horizonCost u ≤ C.horizon ∧
   nextDrift C u w ≤ C.driftBudget
