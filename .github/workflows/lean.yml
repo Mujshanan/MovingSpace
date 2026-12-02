@@ -40,6 +40,12 @@ jobs:
           lake update
         working-directory: formal
 
+      - name: Retrieve Mathlib build cache
+        run: |
+          source "$HOME/.elan/env"
+          lake exe cache get
+        working-directory: formal
+
       - name: Build project
         run: |
           source "$HOME/.elan/env"
