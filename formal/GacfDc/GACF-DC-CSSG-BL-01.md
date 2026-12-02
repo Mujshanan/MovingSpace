@@ -19,7 +19,10 @@ thresholds are never proof hypotheses and never influence verifier validity.
 - [x] State abstention when the strict contraction bound is unavailable.
 - [ ] Independently review all assumptions and theorem statements.
 - [x] Add concrete scalar and one-dimensional operator regression examples.
-- [ ] Add any required finite-dimensional matrix specialization beyond the one-dimensional case.
+- [x] Add a finite-dimensional diagonal positive-definite specialization,
+      with coordinatewise residual identity and enclosure.
+- [ ] Add a general non-diagonal finite-dimensional SPD specialization if
+      required; the current diagonal result is not such a theorem.
 
 ## Lean implementation checklist
 
@@ -32,7 +35,8 @@ thresholds are never proof hypotheses and never influence verifier validity.
 - [x] Resolve compiler issues without `sorry`, `admit`, or unapproved axioms.
 - [x] Confirm the full project build and unfinished-proof CI checks pass.
 - [x] Add concrete regression examples for scalar and operator certificates in `GacfDc/CSSGExamples.lean`.
-- [x] Verify the regression module through CI on the current branch head.
+- [x] Add `GacfDc/CSSGDiagonal.lean` and its two-coordinate diagonal SPD regression example.
+- [x] Verify the diagonal specialization through full-build and unfinished-proof CI checks.
 
 ## Architecture checklist
 
@@ -54,7 +58,11 @@ thresholds are never proof hypotheses and never influence verifier validity.
 | `035efbeabe2929539ee70c3c87e3da38b59f0314` | PASS | PASS | Run 46841779788; CSSG + boundary modules compiled |
 | `555cc780d423d400a9773cbe12ba71f902a6d1a7` | PASS | PASS | Run 46842868297; root imports include DC-03N and compactness modules |
 | `8db082effe3dfaca3d25521686973413c0f57e19` | PASS | PASS | Run 46843408537; root imports include CSSG regression examples; full build and unfinished-proof scan passed |
+| `a4d83f769d387815ca7f5a0b8516271b79707302` | PASS | PASS | Run 46846518711; diagonal SPD module imported by the root; full project build and unfinished-proof scan passed |
 
 A successful run on an earlier commit does not verify later changes. The
-operator theorem is limited to bounded linear maps on one real normed space;
-it is not a theorem for arbitrary unbounded operators or mismatched spaces.
+latest Lean verification above covers the diagonal specialization at the
+recorded source commit. The operator theorem is limited to bounded linear
+maps on one real normed space; it is not a theorem for arbitrary unbounded
+operators or mismatched spaces. The diagonal SPD theorem is coordinatewise
+and does not provide a general non-diagonal SPD induced-norm estimate.
