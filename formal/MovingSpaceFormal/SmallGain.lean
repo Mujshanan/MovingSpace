@@ -4,13 +4,12 @@ namespace MovingSpaceFormal
 
 /--
 The raw post-fixed-point inequality obtained after the limsup/subsequence
-argument for a finite directed network.
-
-edge u v means that node u contributes a gain to node v.
-The sum is finite because the node type is Fin n.
+argument for a finite directed network. edge u v means that node u
+contributes a gain to node v. The sum is finite because the node type is
+Fin n.
 -/
 def NetworkPostfixed {n : ℕ}
-    (edge : Fin n → Fin n → Prop)
+    (edge : Fin n → Fin n → Prop) [DecidableRel edge]
     (alpha : Fin n → ℝ → ℝ)
     (gamma : Fin n → Fin n → ℝ → ℝ)
     (y : Fin n → ℝ) : Prop :=
@@ -21,11 +20,10 @@ def NetworkPostfixed {n : ℕ}
 Strict nonlinear small-gain condition in its post-fixed-point form:
 there is no nonzero nonnegative vector satisfying the network inequality.
 This is the condition used by the convergence proof after the limsup
-reduction. The bounded-envelope formulation can be connected to this
-form once its envelope lemma is formalized.
+reduction. The bounded-envelope formulation is a separate layer.
 -/
 def StrictSmallGain {n : ℕ}
-    (edge : Fin n → Fin n → Prop)
+    (edge : Fin n → Fin n → Prop) [DecidableRel edge]
     (alpha : Fin n → ℝ → ℝ)
     (gamma : Fin n → Fin n → ℝ → ℝ) : Prop :=
   ∀ y : Fin n → ℝ,
@@ -40,7 +38,7 @@ This theorem is independent of the analytic extraction argument.
 -/
 theorem dc03n_small_gain_eliminates_postfixed
     {n : ℕ}
-    (edge : Fin n → Fin n → Prop)
+    (edge : Fin n → Fin n → Prop) [DecidableRel edge]
     (alpha : Fin n → ℝ → ℝ)
     (gamma : Fin n → Fin n → ℝ → ℝ)
     (hSG : StrictSmallGain edge alpha gamma)
@@ -53,12 +51,12 @@ theorem dc03n_small_gain_eliminates_postfixed
   exact hSG y hy ⟨v, hne⟩ hpost
 
 /--
-Equivalent contradiction form: under strict small gain, every
+Equivalent function-equality form: under strict small gain, every
 nonnegative post-fixed vector is identically zero.
 -/
 theorem dc03n_postfixed_eq_zero
     {n : ℕ}
-    (edge : Fin n → Fin n → Prop)
+    (edge : Fin n → Fin n → Prop) [DecidableRel edge]
     (alpha : Fin n → ℝ → ℝ)
     (gamma : Fin n → Fin n → ℝ → ℝ)
     (hSG : StrictSmallGain edge alpha gamma)
