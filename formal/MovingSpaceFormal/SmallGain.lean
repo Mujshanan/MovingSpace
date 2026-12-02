@@ -68,4 +68,51 @@ theorem dc03n_postfixed_eq_zero
   exact dc03n_small_gain_eliminates_postfixed
     edge alpha gamma hSG y hy hpost v
 
+/--
+Two-node linear sufficient small-gain test. If the diagonal terms are
+strict contractions and the product of the cross-gains is smaller than
+the product of the diagonal dissipation margins, the only nonnegative
+post-fixed vector is zero.
+-/
+theorem dc03n_two_node_linear_small_gain
+    (y₁ y₂ q₀ a₂ g₁₂ g₂₁ : ℝ)
+    (hy₁ : 0 ≤ y₁) (hy₂ : 0 ≤ y₂)
+    (hq₀ : 0 ≤ q₀) (hq₀' : q₀ < 1)
+    (ha₂ : 0 ≤ a₂) (ha₂' : a₂ < 1)
+    (hg₁₂ : 0 ≤ g₁₂) (hg₂₁ : 0 ≤ g₂₁)
+    (hsg : g₁₂ * g₂₁ < (1 - q₀) * (1 - a₂))
+    (h₁ : y₁ ≤ q₀ * y₁ + g₁₂ * y₂)
+    (h₂ : y₂ ≤ a₂ * y₂ + g₂₁ * y₁) :
+    y₁ = 0 ∧ y₂ = 0 := by
+  have h₁' : (1 - q₀) * y₁ ≤ g₁₂ * y₂ := by
+    nlinarith
+  have h₂' : (1 - a₂) * y₂ ≤ g₂₁ * y₁ := by
+    nlinarith
+  have hA : 0 ≤ 1 - a₂ := by linarith
+  have h₁s : (1 - a₂) * ((1 - q₀) * y₁) ≤
+      (1 - a₂) * (g₁₂ * y₂) :=
+    mul_le_mul_of_nonneg_left h₁' hA
+  have h₂s : g₁₂ * ((1 - a₂) * y₂) ≤
+      g₁₂ * (g₂₁ * y₁) :=
+    mul_le_mul_of_nonneg_left h₂' hg₁₂
+  have hprod : ((1 - q₀) * (1 - a₂)) * y₁ ≤
+      (g₁₂ * g₂₁) * y₁ := by
+    calc
+      ((1 - q₀) * (1 - a₂)) * y₁ =
+          (1 - a₂) * ((1 - q₀) * y₁) := by ring
+      _ ≤ (1 - a₂) * (g₁₂ * y₂) := h₁s
+      _ = g₁₂ * ((1 - a₂) * y₂) := by ring
+      _ ≤ g₁₂ * (g₂₁ * y₁) := h₂s
+      _ = (g₁₂ * g₂₁) * y₁ := by ring
+  have hy₁eq : y₁ = 0 := by
+    by_contra hne
+    have hy₁pos : 0 < y₁ := lt_of_le_of_ne hy₁ (Ne.symm hne)
+    nlinarith
+  have hy₂eq : y₂ = 0 := by
+    by_contra hne
+    have hy₂pos : 0 < y₂ := lt_of_le_of_ne hy₂ (Ne.symm hne)
+    rw [hy₁eq] at h₂
+    nlinarith
+  exact ⟨hy₁eq, hy₂eq⟩
+
 end MovingSpaceFormal
