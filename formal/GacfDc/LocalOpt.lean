@@ -85,6 +85,8 @@ theorem boundary_witness_fixed
   obtain ⟨y1, y2, hy1, hy2, h1, h2⟩ :=
     nontrivial_witness_at_boundary d1 d2 g12Star g21Star
       hd1 hd2 hg21_pos hBoundary
+  have hd1ne : d1 ≠ 0 := ne_of_gt hd1
+  have hd2ne : d2 ≠ 0 := ne_of_gt hd2
   refine ⟨(y1, y2), ?_, ?_⟩
   · intro hzero
     have hfst : y1 = 0 := congrArg Prod.fst hzero
