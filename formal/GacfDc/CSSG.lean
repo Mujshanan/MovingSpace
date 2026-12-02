@@ -79,6 +79,27 @@ theorem scalar_radius_bound_with_redundant_eta
     |uStar - uHat| ≤ |f - K * uHat| / K := by
   rw [scalar_residual_error_eq K f uStar uHat hK hEq]
 
+/-- Result of the contraction-threshold check. A passing threshold is
+only a prerequisite for the CSSG certificate, not a certificate by itself:
+the operator-norm bound and residual evidence are still required. -/
+inductive ContractionDecision (eta : ℝ) where
+  | eligible (hEta : eta < 1)
+  | abstain (hEta : ¬ eta < 1)
+
+/-- Deterministic classification for the strict contraction threshold. -/
+def decideContraction (eta : ℝ) : ContractionDecision eta :=
+  if hEta : eta < 1 then
+    .eligible hEta
+  else
+    .abstain hEta
+
+/-- If the contraction factor is at least one, the CSSG contraction route
+abstains. This does not assert that no other certificate can exist. -/
+theorem decideContraction_abstains_of_one_le
+    (eta : ℝ) (hEta : 1 ≤ eta) :
+    decideContraction eta = .abstain (not_lt_of_ge hEta) := by
+  simp [decideContraction, not_lt_of_ge hEta]
+
 /-- CSSG operator contraction theorem.
 
 Let K and L be bounded linear maps on a real normed space, with K u* = f.
