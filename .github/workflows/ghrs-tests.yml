@@ -1,0 +1,63 @@
+name: GHRS Python and Lean checks
+
+on:
+  push:
+    branches: [main, ghrs-instantiation-contract-2026-12-02]
+    paths:
+      - "formal/**"
+      - "tests/**"
+      - ".github/workflows/lean.yml"
+      - ".github/workflows/ghrs-tests.yml"
+  pull_request:
+    paths:
+      - "formal/**"
+      - "tests/**"
+      - ".github/workflows/lean.yml"
+      - ".github/workflows/ghrs-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run GHRS regression tests
+        run: python -m unittest discover -s tests -v
+
+  lean-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lean toolchain
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.19.0
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Verify Lean version
+        run: |
+          source "$HOME/.elan/env"
+          lean --version
+          lake --version
+      - name: Resolve pinned dependencies
+        working-directory: formal
+        run: |
+          source "$HOME/.elan/env"
+          lake update
+      - name: Build formal library
+        working-directory: formal
+        run: |
+          source "$HOME/.elan/env"
+          lake build
+      - name: Reject unfinished proofs
+        working-directory: formal
+        run: |
+          if grep -R -nE '\b(sorry|admit)\b' --include='*.lean' .; then
+            echo "Unfinished proof markers found"
+            exit 1
+          fi
