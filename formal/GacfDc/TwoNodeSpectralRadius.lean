@@ -98,12 +98,23 @@ theorem eigenvalue_sq_eq_cycleRatio
         _ = g12 * g21 / (d1 * d2) := by field_simp
 
 
+/-- The square root in the closed-form radius squares to the cycle ratio. -/
+theorem spectralRadius_sq
+    (d1 d2 g12 g21 : ℝ)
+    (hd1 : 0 < d1) (hd2 : 0 < d2)
+    (hg12 : 0 ≤ g12) (hg21 : 0 ≤ g21) :
+    (twoNodeSpectralRadius d1 d2 g12 g21) ^ 2 =
+      cycleRatio d1 d2 g12 g21 := by
+  unfold twoNodeSpectralRadius
+  exact Real.sq_sqrt
+    (cycleRatio_nonneg d1 d2 g12 g21 hd1 hd2 hg12 hg21)
+
 /-- The product of the normalized off-diagonal entries is the cycle ratio. -/
 theorem normalizedProduct_eq_cycleRatio
     (d1 d2 g12 g21 : ℝ) (hd1 : 0 < d1) (hd2 : 0 < d2) :
     (g12 / d1) * (g21 / d2) = cycleRatio d1 d2 g12 g21 := by
   unfold cycleRatio
-  field_simp
+  field_simp [ne_of_gt hd1, ne_of_gt hd2]
 
 /-- The positive square-root eigenvalue exists, including the degenerate
 zero-product case. -/
@@ -137,16 +148,17 @@ theorem exists_eigenpair_spectralRadius
         simp [ha0, hr]
       · change b * 0 = r * 1
         simp [hr]
-    · have hr : r = 0 := by nlinarith [hrs q]
+    · have hr : r = 0 := by nlinarith [hrs]
       refine ⟨1, 0, Or.inl one_ne_zero, ?_, ?_⟩
       · change a * 0 = r * 1
         simp [hr]
       · change b * 1 = r * 0
         simp [hb0, hr]
-  · have hr : 0 < r := lt_of_le_of_ne hr0 (Ne.symm (by
-      intro h
+  · have hrne : r ≠ 0 := by
+      intro hzero
       apply hab0
-      nlinarith [hrs q]))
+      nlinarith [hrs]
+    have hr : 0 < r := lt_of_le_of_ne hr0 (Ne.symm hrne)
     refine ⟨r, b, Or.inl (ne_of_gt hr), ?_, ?_⟩
     · change a * b = r * r
       nlinarith [hrs]
@@ -194,7 +206,7 @@ theorem eigenvalueAbsSet_eq_singleton
       hEig, by
         have hr0 : 0 ≤ twoNodeSpectralRadius d1 d2 g12 g21 :=
           Real.sqrt_nonneg _
-        exact abs_of_nonneg hr0⟩
+        exact (abs_of_nonneg hr0).symm⟩
 
 /-- Spectral radius defined as the supremum of absolute values of real
 eigenvalues of the normalized two-node operator. -/
@@ -213,17 +225,6 @@ theorem realSpectralRadius_eq
   rw [eigenvalueAbsSet_eq_singleton d1 d2 g12 g21
     hd1 hd2 hg12 hg21]
   simp
-
-/-- The square root in the closed-form radius squares to the cycle ratio. -/
-theorem spectralRadius_sq
-    (d1 d2 g12 g21 : ℝ)
-    (hd1 : 0 < d1) (hd2 : 0 < d2)
-    (hg12 : 0 ≤ g12) (hg21 : 0 ≤ g21) :
-    (twoNodeSpectralRadius d1 d2 g12 g21) ^ 2 =
-      cycleRatio d1 d2 g12 g21 := by
-  unfold twoNodeSpectralRadius
-  exact Real.sq_sqrt
-    (cycleRatio_nonneg d1 d2 g12 g21 hd1 hd2 hg12 hg21)
 
 /-- Strict spectral contraction is equivalent to the scalar small-gain
 inequality g12*g21 < d1*d2. -/
