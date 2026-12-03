@@ -1,0 +1,14 @@
+check,measured,target,relative_error,tolerance,units,passed
+Concrete initial tangent,30275.0,30275.0,0.0,0.01,MPa,True
+Concrete peak compression magnitude,39.75,39.75,0.0,0.01,MPa,True
+D8 initial tangent,200000.0,200000.0,0.0,0.01,MPa,True
+D8 stress near nominal yield strain,494.8418713173398,518.0,0.044706812128687656,0.2,MPa,True
+D10 initial tangent,200000.0,200000.0,0.0,0.01,MPa,True
+D10 stress near nominal yield strain,502.4842168203103,526.0,0.044706812128687656,0.2,MPa,True
+D12 initial tangent,200000.0,200000.0,0.0,0.01,MPa,True
+D12 stress near nominal yield strain,505.3500963839242,529.0,0.044706812128687656,0.2,MPa,True
+D20 initial tangent,200000.0,200000.0,0.0,0.01,MPa,True
+D20 stress near nominal yield strain,553.1147557774898,579.0,0.04470681212868777,0.2,MPa,True
+D25 initial tangent,200000.0,200000.0,0.0,0.01,MPa,True
+D25 stress near nominal yield strain,553.1147557774898,579.0,0.04470681212868777,0.2,MPa,True
+All sampled stresses and tangents finite,True,True,0.0,0.0,boolean,True
