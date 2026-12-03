@@ -107,4 +107,6 @@ theorem unified_certified_trajectory_theorem
     exact ⟨hyp.hSlackPrefix k hkN, hyp.hResPrefix k hkN, hPrefixErr k hkN⟩
   · exact (hPrefixErr N le_rfl).trans hyp.hTerminalTol
 
+#print axioms unified_certified_trajectory_theorem
+
 end ASTT_CRT_GHRS_SCALE.UnifiedASTTTheorem
