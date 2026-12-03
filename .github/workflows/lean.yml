@@ -46,10 +46,10 @@ jobs:
           lake build
         working-directory: formal
 
-      - name: Check for unfinished proofs
+      - name: Check for unfinished proofs in repository sources
         run: |
-          if grep -R -nE '(^|[^[:alnum:]_])(sorry|admit)([^[:alnum:]_]|$)' --include='*.lean' .; then
-            echo "Unfinished proof markers found"
+          if git ls-files -z -- '*.lean' | xargs -0 -r grep -nE '(^|[^[:alnum:]_])(sorry|admit)([^[:alnum:]_]|$)'; then
+            echo "Unfinished proof markers found in tracked Lean sources"
             exit 1
           fi
-        working-directory: formal
+        working-directory: .
