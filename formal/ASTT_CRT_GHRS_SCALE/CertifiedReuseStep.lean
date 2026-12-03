@@ -122,8 +122,8 @@ theorem certified_reuse_step_error
         add_le_add c.hInconsistency c.hLipschitz
       _ ≤ c.transitionInconsistency +
           c.transitionLipschitz * c.transferBound *
-            |c.previousExact - c.previousApprox| := by
-        gcongr
+            |c.previousExact - c.previousApprox| :=
+        add_le_add_left hTransferScaled _
   calc
     |c.currentExact -
         c.computedTransition (c.transfer c.previousApprox)| ≤
