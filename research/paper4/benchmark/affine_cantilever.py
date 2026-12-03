@@ -272,5 +272,51 @@ def sampled_energy_output_bound(times: FloatArray, residual_envelope: FloatArray
     """Sampled energy-bound diagnostic; not a continuous-time proof."""
     if m_star <= 0 or k_star <= 0:
         return float("inf")
-    integral = float(np.trapezoid(residual_envelope, times))
+    integral = float(np.sum(0.5*(residual_envelope[1:] + residual_envelope[:-1])\n                           * np.diff(times)))
     return output_norm * integral / np.sqrt(m_star*k_star)
+
+
+
+def assemble_q4_direct_stiffness(theta: Tuple[float, float],
+                                 nx: int = 8, ny: int = 2,
+                                 length: float = 2.0, height: float = 0.2,
+                                 young: float = 2.1e11, poisson: float = 0.3,
+                                 thickness: float = 0.01) -> FloatArray:
+    """Independent direct physical-gradient assembly for decomposition checks."""
+    alpha, beta = theta
+    a, b = 1.0+alpha, 1.0+beta
+    if min(a, b) <= 0:
+        raise ValueError("affine map must preserve orientation")
+    nnode = (nx+1)*(ny+1)
+    ndof = 2*nnode
+    stiff = np.zeros((ndof, ndof))
+    dmat = young/(1.0-poisson**2)*np.array([
+        [1.0, poisson, 0.0],
+        [poisson, 1.0, 0.0],
+        [0.0, 0.0, (1.0-poisson)/2.0]
+    ])
+    gp = (-1.0/np.sqrt(3.0), 1.0/np.sqrt(3.0))
+    dx, dy = length/nx, height/ny
+    det_j0 = dx*dy/4.0
+    for ey in range(ny):
+        for ex in range(nx):
+            nodes = [
+                ey*(nx+1)+ex, ey*(nx+1)+ex+1,
+                (ey+1)*(nx+1)+ex+1, (ey+1)*(nx+1)+ex
+            ]
+            dofs = np.array([[2*n, 2*n+1] for n in nodes]).ravel()
+            ke = np.zeros((8, 8))
+            for xi in gp:
+                for eta in gp:
+                    _, dn = _shape_q4(xi, eta)
+                    grad_ref = np.diag([2.0/dx, 2.0/dy]) @ dn
+                    grad_phys = np.diag([1.0/a, 1.0/b]) @ grad_ref
+                    bmat = np.zeros((3, 8))
+                    for i in range(4):
+                        bmat[0, 2*i] = grad_phys[0, i]
+                        bmat[1, 2*i+1] = grad_phys[1, i]
+                        bmat[2, 2*i] = grad_phys[1, i]
+                        bmat[2, 2*i+1] = grad_phys[0, i]
+                    ke += bmat.T @ dmat @ bmat * (a*b*det_j0*thickness)
+            stiff[np.ix_(dofs, dofs)] += ke
+    return stiff
