@@ -3,7 +3,8 @@ import pytest
 
 from affine_cantilever import (
     affine_cell, assemble_q4, matrices_at, cell_stability_floors,
-    frozen_anchor_residual_envelope, newmark_average_acceleration
+    frozen_anchor_residual_envelope, newmark_average_acceleration,
+    assemble_q4_direct_stiffness
 )
 
 
@@ -81,3 +82,13 @@ def test_residual_action_envelope_covers_direct_residual_at_time_nodes(model):
             force = model.load_free*np.sin(2*np.pi*8*t)
             residual = force-mtf@acc[:, i]-ctf@v[:, i]-ktf@q[:, i]
             assert np.linalg.norm(residual) <= env[i]*(1+1e-9)+1e-7
+
+
+
+def test_decomposition_matches_independent_direct_physical_assembly(model):
+    theta = (0.017, -0.011)
+    _, k_decomposed = matrices_at(theta, model)
+    k_direct = assemble_q4_direct_stiffness(
+        theta, nx=4, ny=2
+    )
+    assert np.allclose(k_decomposed, k_direct, rtol=2e-12, atol=2e-5)
