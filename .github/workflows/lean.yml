@@ -18,7 +18,7 @@ permissions:
 jobs:
   lean-build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -34,6 +34,12 @@ jobs:
           lean --version
           lake --version
 
+      - name: Fetch Mathlib cache
+        run: |
+          source "$HOME/.elan/env"
+          lake exe cache get
+        working-directory: formal
+
       - name: Build project
         run: |
           source "$HOME/.elan/env"
@@ -42,7 +48,7 @@ jobs:
 
       - name: Check for unfinished proofs
         run: |
-          if grep -R -nE '\\b(sorry|admit)\\b' --include='*.lean' .; then
+          if grep -R -nE '(^|[^[:alnum:]_])(sorry|admit)([^[:alnum:]_]|$)' --include='*.lean' .; then
             echo "Unfinished proof markers found"
             exit 1
           fi
