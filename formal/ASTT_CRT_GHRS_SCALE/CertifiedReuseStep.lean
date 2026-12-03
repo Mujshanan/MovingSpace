@@ -1,6 +1,30 @@
-import Mathlib.Data.Real.Basic
+import Mathlib.Analysis.SpecificLimits.Normed
 
 namespace ASTT_CRT_GHRS_SCALE.CertifiedReuseStep
+
+/-- Neumann's theorem gives an actual unit for the perturbed operator.
+    The perturbation is measured in the left-preconditioned norm
+    ‖A₀⁻¹ * ΔA‖. -/
+theorem neumann_perturbation_isUnit
+    {R : Type*} [NormedRing R] [CompleteSpace R]
+    (A₀ ΔA : R) (hA₀ : IsUnit A₀)
+    (rhoUpper : ℝ)
+    (hRhoNonneg : 0 ≤ rhoUpper)
+    (hRhoContractive : rhoUpper < 1)
+    (hRhoEnclosure : ‖Ring.inverse A₀ * ΔA‖ ≤ rhoUpper) :
+    IsUnit (A₀ + ΔA) := by
+  have hSmall : ‖-(Ring.inverse A₀ * ΔA)‖ < 1 := by
+    rw [norm_neg]
+    exact hRhoEnclosure.trans_lt hRhoContractive
+  have hPerturbation :
+      IsUnit (1 - -(Ring.inverse A₀ * ΔA)) :=
+    isUnit_one_sub_of_norm_lt_one hSmall
+  have hFactor :
+      A₀ + ΔA = A₀ * (1 - -(Ring.inverse A₀ * ΔA)) := by
+    rw [sub_neg_eq_add, mul_add, mul_one, ← mul_assoc,
+      Ring.mul_inverse_cancel A₀ hA₀, one_mul]
+  rw [hFactor]
+  exact hA₀.mul hPerturbation
 
 /-- Scalar form of the certified Neumann/residual envelope.
     The operator-level inverse estimate is an explicit certificate input;
