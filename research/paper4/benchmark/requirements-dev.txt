@@ -1,0 +1,1 @@
+numpy>=1.26\npytest>=8.0\n
