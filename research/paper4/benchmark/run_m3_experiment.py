@@ -27,6 +27,12 @@ def main() -> None:
     )
     times = np.arange(nsteps+1)*dt
     floors = cell_stability_floors(alpha_c, beta_c, cell, ops)
+    free = ops.free_dofs
+    dmass_bound = cell.d_j*np.linalg.norm(ops.mass_ref[ix], 2)
+    dstiff_bound = (
+        cell.d_cx*np.linalg.norm(ops.kx[ix], 2)
+        + cell.d_cy*np.linalg.norm(ops.ky[ix], 2)
+    )
     residual = frozen_anchor_residual_envelope(
         alpha_c, beta_c, cell, ops, q, v, acc, times
     )
@@ -58,10 +64,17 @@ def main() -> None:
             "j_min": cell.j_min, "j_max": cell.j_max,
             "d_j": cell.d_j, "d_cx": cell.d_cx, "d_cy": cell.d_cy
         },
+        "operator_variation_bounds": {
+            "mass_spectral_norm_bound": float(dmass_bound),
+            "stiffness_spectral_norm_bound": float(dstiff_bound)
+        },
         "stability_floors": floors,
         "sampled_energy_output_bound_m": sampled_bound,
         "interior_point_output_error_max_m": max(errors),
         "interior_point_output_error_mean_m": float(np.mean(errors)),
+        "sampled_bound_to_max_observed_error_ratio": (
+            float(sampled_bound/max(errors)) if max(errors) > 0 else None
+        ),
         "n_interior_points": len(errors),
         "interpretation": (
             "A positive floor and pointwise operator/residual tests do not prove "
