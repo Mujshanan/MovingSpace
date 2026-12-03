@@ -65,3 +65,7 @@ Across the 12 numerical scenarios, the maximum moment in the computed traces ran
 - OpenSees, Concrete02: https://opensees.github.io/OpenSeesDocumentation/user/manual/material/uniaxialMaterials/Concrete02.html
 - OpenSees, Fiber Section: https://opensees.github.io/OpenSeesDocumentation/user/manual/section/FiberSection.html
 - FHWA-HRT-05-062, fracture-energy relation: https://www.fhwa.dot.gov/publications/research/infrastructure/pavements/05062/chapt2c.cfm
+
+
+## Artifact synchronization note
+The executed raw section trace (`results_v02/section_moment_curvature.csv`, 6,000 rows) and the generated notebook plots remain in the Deepnote project workspace. The summary table and the other V0.2 script/results are committed here. The raw section trace was not copied into GitHub in this pass because the Deepnote file-transfer endpoint temporarily rate-limited the export; no synthetic or truncated substitute has been committed. Re-export the raw trace from the successful Deepnote run before treating this GitHub folder as a complete archival snapshot.
