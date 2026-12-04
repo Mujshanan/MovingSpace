@@ -138,5 +138,34 @@ theorem verifier_level1_sound
     · exact Bool.eq_false_of_not_eq_true he
   exact ⟨hcore.1, hcore.2.1, hcore.2.2, hent⟩
 
+
+/-- Reconstructing a cage displacement has zero residual. -/
+theorem residual_reconstruction_eq_zero
+    {H Theta : Type*}
+    [AddCommGroup H] [Module ℝ H]
+    [AddCommGroup Theta] [Module ℝ Theta]
+    (c : Cage H Theta) (theta : Theta) :
+    c.residual (c.R theta) = 0 := by
+  simp [residual, c.exact_reproduction]
+
+/-- Adding any exactly representable cage displacement does not change
+    the residual component. -/
+theorem residual_invariant_under_cage_shift
+    {H Theta : Type*}
+    [AddCommGroup H] [Module ℝ H]
+    [AddCommGroup Theta] [Module ℝ Theta]
+    (c : Cage H Theta) (du : H) (theta : Theta) :
+    c.residual (du + c.R theta) = c.residual du := by
+  simp [residual, map_add, c.exact_reproduction]
+
+/-- Coefficient extraction changes by exactly the added cage coordinate. -/
+theorem projection_shift
+    {H Theta : Type*}
+    [AddCommGroup H] [Module ℝ H]
+    [AddCommGroup Theta] [Module ℝ Theta]
+    (c : Cage H Theta) (du : H) (theta : Theta) :
+    c.P (du + c.R theta) = c.P du + theta := by
+  simp [map_add, c.exact_reproduction]
+
 end CBSM
 end MovingSpaceFormal
