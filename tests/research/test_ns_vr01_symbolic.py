@@ -6,3 +6,4 @@ def test_manufactured_field_and_integral_identities_symbolically():
     assert result["divergence"]==0
     assert all(v==0 for v in result["boundary_values"])
     assert all(v==0 for v in result["identity_differences"].values())
+    assert all(v==0 for v in result["residual_scaling_differences"])
