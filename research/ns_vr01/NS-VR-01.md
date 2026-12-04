@@ -1,96 +1,70 @@
 # NS-VR-01 — 2D Navier–Stokes Residual-Enclosure Benchmark
 
 ## Purpose
-Construct a reproducible 2D manufactured-solution benchmark for the direct continuous dual-residual majorant. This is a numerical verification harness, not a claim of a fully validated computer-assisted proof.
+A controlled, smooth, manufactured 2D Navier–Stokes benchmark for the direct continuous dual-residual majorant and its closed-form finite-time error enclosure. It is not a general black-box solver certificate.
 
-## PDE and exact solution
-On \(\Omega=(0,1)^2\), \(t\in[0,1]\), \(\nu=10^{-2}\), solve
-\[
-u_t+(u\cdot\nabla)u-\nu\Delta u+\nabla p=f,\quad
-\nabla\cdot u=0,\quad u|_{\partial\Omega}=0.
-\]
-Set \(p=0\), \(\alpha=10^{-3}\), and
-\[
-\psi=\alpha e^{-t}\sin^2(\pi x)\sin^2(\pi y),\qquad
-u=(\partial_y\psi,-\partial_x\psi).
-\]
-Define \(f=u_t+(u\cdot\nabla)u-\nu\Delta u\). This makes \(u\) an exact divergence-free no-slip solution.
+## PDE and manufactured solution
+On Ω=(0,1)², 0≤t≤T≤1, ν>0, set
+ψ=α exp(-t) sin²(πx) sin²(πy), u=(ψ_y,-ψ_x), p=0,
+and manufacture f=u_t+(u·∇)u-νΔu. Then u is smooth, exactly divergence-free, and no-slip. The approximate output is û=c u.
 
-## Approximate field
-Use \(\hat u=c u\), \(c=1.05\). This field remains divergence-free and no-slip but has nonzero error. The exact error is
-\[
-\|u(t)-\hat u(t)\|_{L^2}^2
-=(c-1)^2\frac{3}{8}\alpha^2\pi^2e^{-2t}.
-\]
+The exact squared error is
+E_exact(t)=(3/8)(c-1)² α² π² exp(-2t).
 
-## Weak residual and two valid majorants
-For divergence-free tests \(w\in H_0^1(\Omega)^2\), with \(\|w\|_V=\|\nabla w\|_2\), write
-\[
-\mathcal R(w)=(\hat u_t-f,w)+(\nu\nabla\hat u-\hat u\otimes\hat u,\nabla w).
-\]
-A general direct flux bound is
-\[
-\|\mathcal R\|_{V'}\le C_P\|\hat u_t-f\|_2+
-\|\nu\nabla\hat u-\hat u\otimes\hat u\|_2,
-\quad C_P=\frac{1}{\pi\sqrt2}.
-\]
-For this smooth divergence-free manufactured family, integrate the flux term by parts and combine before taking norms. The equivalent strong residual is
-\[
-r_{\rm str}=\hat u_t+(\hat u\cdot\nabla)\hat u-\nu\Delta\hat u-f,
-\]
-so the sharper benchmark bound is
-\[
-\|\mathcal R\|_{V'}\le C_P\|r_{\rm str}\|_2.
-\]
-This second bound correctly vanishes when \(c=1\); the separate-term flux bound need not vanish because it discards cancellation.
+## Functional setting and energy estimate
+V={v∈H¹₀(Ω)²: div v=0}, with ||v||_V=||∇v||₂. The unit-square Poincaré constant is C_P=1/(π√2). The vector-valued Ladyzhenskaya inequality is proved with C_L=√2:
+||v||₄² ≤ √2 ||v||₂ ||∇v||₂.
 
-Use a conservative Ladyzhenskaya constant \(C_L=2\) in
-\[
-\|w\|_4^2\le C_L\|w\|_2\|\nabla w\|_2.
-\]
-The energy estimate is
-\[
-\|e(t)\|_2^2\le
-\exp\!\left(\frac{2C_L^2}{\nu}I_G\right)
-\left(E_0+\frac{2}{\nu}I_R\right),
-\]
-where \(I_G\ge\int_0^1\|\nabla\hat u\|_2^2dt\) and
-\(I_R\ge\int_0^1\|\mathcal R(t)\|_{V'}^2dt\).
+For weak residual R(t;v)=(û_t-f,v)+ν(∇û,∇v)+((û·∇)û,v), the error satisfies
+||e(t)||₂² ≤ exp((4/ν)∫₀ᵗ||∇û||₂² ds) [E₀+(2/ν)∫₀ᵗ||R(s)||_{V'}² ds].
+The proof uses exact incompressibility of both fields for pressure cancellation, B(u,e,e)=0, Ladyzhenskaya, Young, and Grönwall. It assumes sufficient regularity for the weak energy identity; the manufactured fields are smooth.
 
-## Analytic pointwise enclosures
-Let \(c=1.05\). On the unit square and \([0,1]\):
-- \(|u_i|\le\alpha\pi\);
-- \(|\partial_j u_i|\le2\alpha\pi^2\);
-- \(|\Delta u_i|\le6\alpha\pi^3\);
-- \(|((u\cdot\nabla)u)_i|\le4\alpha^2\pi^3\).
+## Strong residual and exact integrals
+For this smooth divergence-free no-slip family, integration by parts gives R(t;v)=(r_str,v) and ||R(t)||_{V'}≤C_P||r_str||₂, where
+r_str=û_t+(û·∇)û-νΔû-f.
 
-The strong residual has the exact scaling identity
-\[
-r_{\rm str}=(c-1)u_t+(c^2-1)(u\cdot\nabla)u-(c-1)\nu\Delta u.
-\]
-Therefore
-\[
-R^+=C_P\sqrt2\left(
-|c-1|\alpha\pi+
-4|c^2-1|\alpha^2\pi^3+
-6|c-1|\nu\alpha\pi^3
-\right)
-\]
-is a valid time-uniform upper bound for \(\|\mathcal R(t)\|_{V'}\), and \(I_R=(R^+)^2\) for \(T=1\).
-Also
-\[
-I_G\le16c^2\alpha^2\pi^4,\qquad
-E_0=(c-1)^2\frac{3}{8}\alpha^2\pi^2.
-\]
-These are deliberately coarse analytic bounds. The general flux bound \(A+B\) is computed as a secondary diagnostic and compared against the combined strong-residual bound.
+Write u=e^{-t}U, P=-U-νΔU, C=(U·∇)U. Then
+r_str=(c-1)e^{-t}P+(c²-1)e^{-2t}C.
 
-## Verification rules
-1. Verify all derivatives and the manufactured forcing independently (symbolic expressions and finite-difference spot checks).
-2. Compare analytic bounds with high-order tensor Gauss quadrature estimates; quadrature estimates are diagnostic only unless outward-rounded/validated.
-3. Compute the exact L2 error and verify it lies below the analytical energy enclosure.
-4. Check the exact field case \(c=1\) gives zero strong residual and zero exact error up to arithmetic.
-5. Test viscosity positivity, invalid parameters, time-step refinement, and spatial quadrature refinement.
-6. Keep certification status disabled unless all constants and arithmetic enclosures are independently justified. Standard floating-point quadrature alone is not a rigorous certificate.
+Exact spatial identities:
+- ||P||₂²=(π²α²/8)(96π⁴ν²-32π²ν+3);
+- ||C||₂²=15π⁶α⁴/32;
+- (P,C)=0 by reflection parity;
+- ||∇U||₂²=2π⁴α²;
+- ||U||₂²=3π²α²/8.
 
-## Scope boundary
-This benchmark validates the analytical residual-to-error pipeline for a smooth 2D manufactured solution. It does not validate 3D Navier–Stokes regularity, arbitrary black-box solvers, finite-element residual reconstruction, model discrepancy, or a general-purpose PDE certification package.
+Thus
+J_R(t)=∫₀ᵗ||r_str(s)||₂²ds
+=((c-1)²π²α²/16)(96π⁴ν²-32π²ν+3)(1-e^{-2t})
+ +(15(c²-1)²π⁶α⁴/128)(1-e^{-4t}).
+
+Also I_G(t)=c²π⁴α²(1-e^{-2t}), E₀=(3/8)(c-1)²α²π², and ∫₀ᵗ||R(s)||_{V'}²ds≤J_R(t)/(2π²).
+
+## Theorem NS-VR-01A
+For every t∈[0,T],
+||u(t)-û(t)||₂² ≤ exp((4c²π⁴α²/ν)(1-e^{-2t}))
+[ (3/8)(c-1)²α²π² + J_R(t)/(νπ²) ].
+See NS-VR-01A.md for the consolidated theorem, proof, and self-contained Ladyzhenskaya derivation.
+
+## Validated arithmetic
+validated.py uses exact rational intervals:
+- Machin's identity and alternating arctangent series enclose π.
+- Alternating Taylor bounds enclose exp(-x) on [0,2]; argument halving and squaring cover [0,4].
+- Reciprocal intervals enclose positive exponentials.
+- All formula operations and the final exact-error containment comparison use fractions.Fraction endpoints.
+
+Decimal output is presentation only. The test compares the upper endpoint of the exact-error interval against the lower endpoint of the enclosure interval.
+
+## Benchmark parameters and result
+α=1/1000, ν=1/100, c=21/20, T=1.
+The rational-interval evaluator reports approximately:
+- J_R(1)=1.037035763465739396e-9;
+- I_R(1)=5.253684551689206838e-11;
+- I_G(1)=9.285939003027693710e-5;
+- E_exact(1)=1.252224100363825802e-9;
+- theorem enclosure=2.050788988662117957e-8.
+
+The exact rational interval comparison passes. Displayed decimal values are rounded and are not the underlying interval objects.
+
+## Scope and non-claims
+This is an analytical and rational-interval benchmark for one smooth manufactured 2D family. It does not certify arbitrary black-box solver outputs, discontinuous finite-element fields, 3D regularity, or model discrepancy. It does not independently verify arbitrary field input data; those are separate research obligations.
