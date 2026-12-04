@@ -66,15 +66,15 @@ Raw datasets should normally live in a separate data repository or a versioned e
 
 | PR | Branch / subject | Recommended disposition |
 |---|---|---|
-| #1 | `foundation/verification-first` — initial package, docs and algebraic oracles | Primary package-foundation PR; review CI and tests first |
-| #2 | `research/pedat-v04a-closure-theorem` — same scaffold plus PEDAT documentation | Overlaps heavily with #1; compare exact branch delta and consolidate into one foundation sequence rather than merging duplicate file additions |
+| #1 | `foundation/verification-first` — initial package, docs and algebraic oracles | CLOSED as duplicate after confirming #2 contains its full branch history and all changes; no merge occurred |
+| #2 | `research/pedat-v04a-closure-theorem` — initial package scaffold plus PEDAT-V04A documentation | Active foundation PR; it is ahead of #1 by two commits from the same merge base and contains all #1 changes. Review #2 as the single foundation sequence |
 | #3–#4 | CSSG formal/verification work | Keep isolated; merge only after formal build and claim audit |
 | #5–#8 | GACF-DC, GHRS and ASTT work | Separate theorem/benchmark streams; do not bundle into MovingSpace package release |
 | #9 | CRT column trace-budget probe | Separate benchmark stream pending its own validation |
 | #10 | Prior Paper 4 topology-guided repair reproducibility audit | Preserve as a legacy research stream; not current Paper 4 ownership |
 | #11–#12 | CBSM Lean core and concrete NDT provenance/data | Preserve as CBSM staging; do not merge into MovingSpace core. Plan migration to a dedicated CBSM repository when repository creation/migration is available |
 
-All PRs are open in the inspected snapshot. No merge, close, deletion or history rewrite is authorized by this map. This is a review and scope policy, not a claim that the proposed branch contents have passed CI.
+PR #1 was closed on 2026-12-04 as a verified duplicate of #2 after a branch comparison showed #2 was ahead by two commits, with the same merge base and only two additional changes (README update and PEDAT-V04A document). PR #1 was not merged; no source or history was deleted. PR #2 and the other listed research PRs remain open in the inspected snapshot. This is a review and scope policy, not a claim that proposed branch contents have passed CI.
 
 ## 5. Branch and PR policy
 
@@ -107,7 +107,7 @@ A result is not a certificate merely because a model predicts it, a solver conve
 
 ## 8. Migration sequence
 
-1. Review and consolidate PR #1/#2 into one foundation sequence.
+1. Review PR #2 as the single foundation sequence; PR #1 is closed as a duplicate.
 2. Keep the default branch focused on the MovingSpace package.
 3. Move CBSM formal/data work into a dedicated sibling repository when available; preserve original PRs/branches until migration is verified.
 4. Keep Paper 4 manuscript, benchmark register and external datasets in the research publication vault or its own repository. MovingSpace may be a pinned dependency, not its manuscript archive.
@@ -116,4 +116,4 @@ A result is not a certificate merely because a model predicts it, a solver conve
 
 ## 9. Non-actions in this governance PR
 
-This PR does not move or delete files, merge or close other PRs, change branch protections, change the repository license, or assert that any open branch is validated. Those operations require their own evidence and review.
+This governance PR does not move or delete source files, merge other PRs, change branch protections, change the repository license, or assert that any open branch is validated. PR #1's duplicate closure is documented above; all other state changes require their own evidence and review.
