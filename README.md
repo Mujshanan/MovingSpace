@@ -2,7 +2,7 @@
 
 **MovingSpace** is a research software project for moving-space structural sensitivity analysis: parameter-dependent Galerkin spaces, geometry/support motion, sensitivity identities, a posteriori sensitivity-error estimation, and verification-oriented structural mechanics workflows.
 
-> **Repository status (2026-12-04):** the default branch is still a minimal scaffold. The installable Python package and initial finite-dimensional verification oracles are proposed in open PR #1 and the PEDAT-V04A documentation extension is proposed in open PR #2. Neither is described as merged or fully theorem-validated here.
+> **Repository status (2026-12-04):** the default branch remains a minimal scaffold. PR #1 was closed as a duplicate after branch comparison; PR #2 is the active foundation/PEDAT integration PR. The package and finite-dimensional verification oracles remain proposed, not merged or fully theorem-validated.
 
 ## Core scope
 
