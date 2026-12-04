@@ -167,5 +167,22 @@ theorem projection_shift
     c.P (du + c.R theta) = c.P du + theta := by
   simp [map_add, c.exact_reproduction]
 
+
+/-- Pointwise minimum-stretch perturbation inequality.
+
+If the anchor map sends a fixed vector to a vector of norm at least s,
+and the candidate image differs from the anchor image by at most delta,
+then the candidate image has norm at least s - delta. This is the
+reverse-triangle step; obtaining the perturbation bound from an operator
+norm enclosure is a separate obligation. -/
+theorem pointwise_min_stretch_perturbation
+    {E : Type*} [NormedAddCommGroup E]
+    (A B : E → E) (x : E) (s delta : ℝ)
+    (h_anchor : s ≤ ‖A x‖)
+    (h_perturb : ‖A x - B x‖ ≤ delta) :
+    s - delta ≤ ‖B x‖ := by
+  have h_reverse := norm_sub_norm_le (A x) (B x)
+  linarith
+
 end CBSM
 end MovingSpaceFormal
