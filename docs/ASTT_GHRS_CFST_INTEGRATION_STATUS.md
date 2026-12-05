@@ -59,3 +59,8 @@ The repository now includes `benchmarks/spring_cube_woodbury.py`, a reusable num
 Regression tests are in `tests/test_spring_cube_woodbury.py`. These tests check assembly consistency, direct-solve agreement, the local scalar bound on the five-point test grid, and refusal to label a wide region as certified when the sufficient conditions fail. NumPy is installed explicitly by the GHRS Python CI workflow.
 
 The adapter is numerical Python code, not a validated interval solver. Its output must not be passed to a safety-critical decision as a rigorous certificate until the matrix identity and all norm/coercivity inputs are independently verified.
+
+## Integrated branch CI
+
+- Lean workflow run `47528657779`: success; Mathlib cache, complete Lean build, and unfinished-proof scan passed with the scalar Woodbury module imported.
+- Python workflow run `47529015534`: success; 28 GHRS tests and 5 spring-cube Woodbury adapter tests passed (33 total).
