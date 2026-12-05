@@ -14,7 +14,9 @@ on:
     paths:
       - "benchmarks/ghrs_*.py"
       - "benchmarks/ghrs_workflow_adapter.py"
+      - "benchmarks/spring_cube_woodbury.py"
       - "tests/test_ghrs_*.py"
+      - "tests/test_spring_cube_woodbury.py"
       - ".github/workflows/ghrs-python.yml"
   workflow_dispatch:
 
