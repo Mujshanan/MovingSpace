@@ -25,7 +25,7 @@ Status: integration branch; not a release and not merged.
 4. The CFST adapter is a discrete linear-elastic fibre-section prototype. Its stability inequality is an explicit adapter obligation. Concrete crushing, steel yielding, confinement, local buckling, connection response, and physical/model fidelity are outside its current scope.
 5. The Python GHRSWorkflowAdapter is governance glue. It does not independently verify a domain solver or certify a structural model.
 6. The original 28-member lateral-load spring-cube sensitivity run and the separate downward-load interval experiment remain distinct benchmark records. Neither is silently substituted for the other.
-7. The recent four-member Woodbury formula is an algebraic derivation only. Its matrix identity, rigorous input bounds, and application to the lateral-load spring-cube have not yet been integrated or CI-verified.
+7. `ASTT.Instances.WoodburyCertificate` now machine-checks the scalar product bound, symmetric output enclosure, diameter bound, and sufficient coercivity-margin inequality. The matrix Woodbury identity, derivation of the inverse-interaction bound, rigorous input extraction, and application to the lateral-load spring-cube remain unformalized.
 
 ## Verification target
 
