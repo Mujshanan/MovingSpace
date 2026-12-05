@@ -1,3 +1,7 @@
+import MovingSpaceFormal.GHRS
+import MovingSpaceFormal.GHRS.CappedSlack
+import MovingSpaceFormal.GHRS.MultiStage
+
 import ASTT_CRT_GHRS_SCALE.UnifiedASTTTheorem
 import ASTT_CRT_GHRS_SCALE.CertifiedReuseStep
 import ASTT.Core.CertifiedStep
