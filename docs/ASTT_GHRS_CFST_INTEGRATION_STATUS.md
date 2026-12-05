@@ -30,3 +30,24 @@ Status: integration branch; not a release and not merged.
 ## Verification target
 
 Run the Lean 4.19.0 Mathlib build and the GHRS Python regression workflow on this branch. A successful build verifies the integrated formal source files; it does not expand the physical claim boundaries above.
+
+## Four-member Woodbury benchmark result
+
+Deepnote notebook: ASTT — Four-member Woodbury adapter on original lateral-load spring cube.
+Run: `f627b531-908f-4f98-90c7-5e449ab5dfa3` (success).
+
+The notebook reconstructs the 8-node, 28-member complete graph with four vertical members scaled by `kappa`, the bottom four nodes fixed, and unit lateral x-load at each top node. It uses compliance (Q=f^Tq) as the scalar output and reference `kappa_c=1).
+
+For the local interval ([0.9,1.1]), the floating-point calculations reported:
+- (lambda_{min}(K_c)=0.3532132804)
+- (|G|_2=0.7673931843)
+- (|p|_2=|z|_2=1.4576082011)
+- (r|G|_2=0.0767393184<1)
+- sufficient coercivity lower-bound candidate (0.2532132804>0)
+- compliance centre (Q_c=10.2951102785)
+- symmetric radius candidate (0.2301215367)
+- interval candidate ([10.0649887419,10.5252318152])
+
+Across five sampled (kappa) values, the Woodbury state update agreed with direct solves to a maximum state error of approximately (3.3\times10^{-15}), and the scalar formula error was below (3.6\times10^{-15}). All five direct compliance values were inside the proposed interval.
+
+**Status:** successful numerical validation of the rank-four algebra and local norm-bound calculation for the target lateral-load benchmark. The eigenvalue and matrix norms were obtained with ordinary floating-point routines, so this is not yet a rigorous interval certificate. The matrix Woodbury identity and verified extraction of the norm bounds remain to be formalized/certified.
