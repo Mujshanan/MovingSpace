@@ -5,7 +5,7 @@ so the original 8-node, 28-member lateral-load benchmark is not redefined.
 """
 from __future__ import annotations
 
-from benchmarks.spring_cube_woodbury import SpringCubeWoodburyAdapter
+from ._spring_cube_impl import SpringCubeWoodburyAdapter
 
 
 class SpringCube:
