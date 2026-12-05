@@ -49,7 +49,7 @@ theorem candidate_state_solves
         ASTT.Instances.WoodburyMatrix.candidate Ainv B C D Minv = 1) :
     (A + B * C * D) *
         (ASTT.Instances.WoodburyMatrix.candidate Ainv B C D Minv * f) = f := by
-  rw [mul_assoc, hInv]
+  rw [← mul_assoc, hInv]
   simp
 
 /-- Exact output-correction identity for the Woodbury candidate:
