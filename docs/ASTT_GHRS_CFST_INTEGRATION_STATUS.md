@@ -51,3 +51,11 @@ For the local interval ([0.9,1.1]), the floating-point calculations reported:
 Across five sampled (kappa) values, the Woodbury state update agreed with direct solves to a maximum state error of approximately (3.3\times10^{-15}), and the scalar formula error was below (3.6\times10^{-15}). All five direct compliance values were inside the proposed interval.
 
 **Status:** successful numerical validation of the rank-four algebra and local norm-bound calculation for the target lateral-load benchmark. The eigenvalue and matrix norms were obtained with ordinary floating-point routines, so this is not yet a rigorous interval certificate. The matrix Woodbury identity and verified extraction of the norm bounds remain to be formalized/certified.
+
+## Python structural adapter
+
+The repository now includes `benchmarks/spring_cube_woodbury.py`, a reusable numerical adapter for the same 28-member lateral-load benchmark. It assembles (K_0,K_1), constructs the four-column update matrix (U), computes the reference-state reduced matrix (G=U^T K_c^{-1}U), evaluates Woodbury updates, compares them against direct solves, and returns a clearly labelled `numerical_candidate_only` local enclosure.
+
+Regression tests are in `tests/test_spring_cube_woodbury.py`. These tests check assembly consistency, direct-solve agreement, the local scalar bound on the five-point test grid, and refusal to label a wide region as certified when the sufficient conditions fail. NumPy is installed explicitly by the GHRS Python CI workflow.
+
+The adapter is numerical Python code, not a validated interval solver. Its output must not be passed to a safety-critical decision as a rigorous certificate until the matrix identity and all norm/coercivity inputs are independently verified.
