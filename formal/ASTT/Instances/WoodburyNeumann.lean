@@ -57,3 +57,26 @@ theorem reduced_interaction_inverse
     neumann_inverse_norm_bound (C * G) hnorm⟩
 
 end ASTT.Instances.WoodburyNeumann
+
+
+/-- The reduced interaction inverse is bounded using the product of
+the independently bounded factor norms. This is the denominator form
+needed by the scalar Woodbury output certificate. -/
+theorem reduced_interaction_inverse_factor_bound
+    (C G : R) (hcontract : ‖C‖ * ‖G‖ < 1) :
+    (1 + C * G) * neumannInverse (C * G) = 1 ∧
+    neumannInverse (C * G) * (1 + C * G) = 1 ∧
+    ‖neumannInverse (C * G)‖ ≤ (1 - ‖C‖ * ‖G‖)⁻¹ := by
+  obtain ⟨hleft, hright, hbound⟩ :=
+    reduced_interaction_inverse C G hcontract
+  have hdenFactor : 0 < 1 - ‖C‖ * ‖G‖ := by
+    linarith
+  have hdenOrder :
+      1 - ‖C‖ * ‖G‖ ≤ 1 - ‖C * G‖ := by
+    have hmul := norm_mul_le C G
+    linarith
+  have hinvOrder :
+      (1 - ‖C * G‖)⁻¹ ≤ (1 - ‖C‖ * ‖G‖)⁻¹ := by
+    simpa [one_div] using
+      (one_div_le_one_div_of_le hdenFactor hdenOrder)
+  exact ⟨hleft, hright, le_trans hbound hinvOrder⟩
