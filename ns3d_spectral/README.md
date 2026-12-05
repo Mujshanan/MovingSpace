@@ -2,6 +2,10 @@
 
 Optional 3D incompressible-flow spectral diagnostics for MovingSpace.
 
+## Mathematical scope
+
+The module is organized around the vorticity equation, the enstrophy balance, and an exact ordered low/high Fourier-triad partition. The full mathematical conventions, identities, proof of partition completeness, ASTT representation descriptor, and verification obligations are documented in [MATHEMATICAL_FORMULATION.md](MATHEMATICAL_FORMULATION.md).
+
 ## Included
 
 - Validated periodic cubic Fourier velocity fields.
@@ -16,6 +20,8 @@ The module is independent of the structural-mechanics core and has no GHRS contr
 ## Fourier convention
 
 The domain is [0, 2*pi)^3. The forward transform is NumPy's unnormalised fftn; the inverse is ifftn with standard 1/N^3 normalization. Wave numbers are integer modes. Velocity arrays have shape (N,N,N,3).
+
+The present differentiation implementation is intended for modes away from even-grid Nyquist planes. Until a real-valued Nyquist differentiation convention is implemented and tested, use odd grid sizes or ensure Nyquist planes are unoccupied.
 
 ## Minimal use
 
