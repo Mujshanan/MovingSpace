@@ -6,6 +6,7 @@ import ASTT_CRT_GHRS_SCALE.UnifiedASTTTheorem
 import ASTT_CRT_GHRS_SCALE.CertifiedReuseStep
 import ASTT.Core.CertifiedStep
 import ASTT.Instances.CFST
+import ASTT.Instances.WoodburyCertificate
 
 namespace MovingSpaceFormal
 
