@@ -64,3 +64,15 @@ The adapter is numerical Python code, not a validated interval solver. Its outpu
 
 - Lean workflow run `47528657779`: success; Mathlib cache, complete Lean build, and unfinished-proof scan passed with the scalar Woodbury module imported.
 - Python workflow run `47529015534`: success; 28 GHRS tests and 5 spring-cube Woodbury adapter tests passed (33 total).
+
+## Matrix Woodbury formalization increment
+
+Added `formal/ASTT/Instances/WoodburyMatrix.lean` and imported it from `formal/MovingSpaceFormal.lean`.
+
+The module defines the inverse candidate without requiring (C^{-1}):
+[
+(A+BCD)^{-1}=A^{-1}-A^{-1}B(I+CDA^{-1}B)^{-1}CDA^{-1}.
+]
+It provides separate left- and right-inverse identity theorems and a combined two-sided identity, under explicit two-sided inverse-witness hypotheses for (A) and the reduced matrix (I+CDA^{-1}B). This algebraic theorem is independent of structural mechanics and permits singular/zero update matrices (C).
+
+The Lean 4.19.0 CI run for commit `123623690db1983b1af5a7f38846886200f63dfc` was launched. At the time of this status update it had completed toolchain setup and was still fetching the Mathlib cache; the matrix theorem build result is therefore pending. Do not count the theorem as machine-checked until that run succeeds.
