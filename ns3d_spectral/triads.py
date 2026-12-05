@@ -11,7 +11,8 @@ PATTERNS = ("LLL", "LLH", "LHL", "LHH", "HLL", "HLH", "HHL", "HHH")
 def triad_production_by_pattern(field: SpectralField3D, cutoff: float, atol=1e-12):
     """Return eight ordered triad sums, normalized to physical-space means.
 
-    This is a finite-dimensional diagnostic, not a PDE bound or theorem.
+    Only exact represented Fourier triads are included; modulo-index aliases
+    are excluded. This is a finite-dimensional diagnostic, not a PDE theorem.
     """
     if not np.isfinite(cutoff) or cutoff < 0:
         raise ValueError("cutoff must be finite and non-negative")
@@ -35,6 +36,9 @@ def triad_production_by_pattern(field: SpectralField3D, cutoff: float, atol=1e-1
             pm = signed_mode(p_idx)
             qm = tuple(-km[j] - pm[j] for j in range(3))
             q_idx = tuple(v % n for v in qm)
+            # Require the exact represented wave vector, not a wrapped alias.
+            if signed_mode(q_idx) != qm:
+                continue
             if np.linalg.norm(omega[q_idx]) <= atol:
                 continue
             pattern = "".join("H" if flag else "L"
