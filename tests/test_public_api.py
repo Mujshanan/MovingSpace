@@ -1,31 +1,24 @@
+import unittest
+import math
 import movingspace as ms
 
 
-def test_public_spring_cube_api_matches_reference():
-    model = ms.SpringCube()
-    direct = model.solve(1.05)
-    woodbury = model.solve_woodbury(1.05)
-    assert direct["compliance"] == pytest_approx(woodbury["compliance"], 1e-10)
-    assert woodbury["state_update_error"] < 1e-10
+class PublicApiTests(unittest.TestCase):
+    def test_public_spring_cube_api_matches_reference(self):
+        model = ms.SpringCube()
+        direct = model.solve(1.05)
+        woodbury = model.solve_woodbury(1.05)
+        self.assertTrue(math.isclose(direct["compliance"], woodbury["compliance"], rel_tol=0, abs_tol=1e-10))
+        self.assertLess(woodbury["state_update_error"], 1e-10)
+
+    def test_float_candidate_is_never_mislabeled_as_rigorous(self):
+        candidate = ms.certify_compliance_sensitivity(ms.SpringCube())
+        self.assertFalse(candidate.rigorous)
+        self.assertEqual(candidate.evidence_level, "floating_point_diagnostic")
+        self.assertEqual(candidate.status, ms.VerificationStatus.NUMERICAL_CANDIDATE_ONLY)
+        self.assertIsNotNone(candidate.lower)
+        self.assertIsNotNone(candidate.upper)
 
 
-def test_api_never_mislabels_float_candidate_as_rigorous():
-    model = ms.SpringCube()
-    candidate = ms.certify_compliance_sensitivity(model)
-    assert candidate.rigorous is False
-    assert candidate.evidence_level == "floating_point_diagnostic"
-    assert candidate.status == ms.VerificationStatus.NUMERICAL_CANDIDATE_ONLY
-    assert candidate.lower is not None and candidate.upper is not None
-
-
-def pytest_approx(value, tolerance):
-    # Avoid an extra test dependency in the library's runtime API.
-    return _Approx(value, tolerance)
-
-
-class _Approx:
-    def __init__(self, value, tolerance):
-        self.value, self.tolerance = value, tolerance
-
-    def __eq__(self, other):
-        return abs(float(other) - float(self.value)) <= self.tolerance
+if __name__ == "__main__":
+    unittest.main()
