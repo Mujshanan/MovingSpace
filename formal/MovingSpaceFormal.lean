@@ -10,6 +10,7 @@ import ASTT.Instances.WoodburyCertificate
 import ASTT.Instances.WoodburyMatrix
 import ASTT.Instances.WoodburyNeumann
 import ASTT.Instances.WoodburyScalarNeumann
+import ASTT.Instances.WoodburyOperatorOutput
 import ASTT.Instances.WoodburyOutput
 
 namespace MovingSpaceFormal
