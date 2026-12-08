@@ -199,3 +199,19 @@ client-side quorum verification, not distributed consensus or Byzantine fault
 tolerance. CAL-012 single-provider APIs remain available unchanged.
 
 See [CAL-014 recovery integration](docs/CAL_014_MULTI_PROVIDER_RECOVERY.md).
+
+
+## CAL-015 — versioned witness policy (in progress)
+
+CAL-015 begins by defining a canonical, hash-bound witness policy manifest and a
+joint old-policy/new-policy transition certificate. A transition requires a strict
+majority of both the predecessor and successor provider sets to sign the same
+canonical payload. This governs provider membership, threshold and key-pin changes
+without assuming that majorities from different configurations intersect.
+
+The first implementation slice provides offline policy-manifest integrity checks
+and joint transition signature verification. Provider-side durable policy-state
+persistence, policy-bound anchor receipts, HTTP transition endpoints and recovery
+integration remain subsequent CAL-015 implementation work.
+
+See [CAL-015 protocol design](docs/CAL_015_VERSIONED_WITNESS_POLICY.md).
