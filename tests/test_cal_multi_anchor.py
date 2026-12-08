@@ -308,3 +308,31 @@ def test_multi_provider_client_rejects_duplicate_signing_key_and_invalid_thresho
             )
     finally:
         close_stores(stores)
+
+
+def test_strict_recovery_requires_trusted_prior_checkpoint_and_bootstrap_is_explicit(tmp_path):
+    ledger_signer = Ed25519Signer.generate()
+    clients, stores, _ = make_clients(tmp_path, ledger_signer)
+    try:
+        export, checkpoint = make_export(tmp_path / "source.sqlite", ledger_signer)
+        quorum = MultiAnchorHTTPClient(clients, required_witnesses=2)
+        quorum.publish_export(export)
+        with pytest.raises(RollbackDetected, match="requires a previously trusted checkpoint"):
+            verify_multi_provider_recovery_export(
+                export, quorum, trusted_signing_keys=trusted(ledger_signer)
+            )
+        accepted = verify_multi_provider_recovery_export(
+            export, quorum, trusted_signing_keys=trusted(ledger_signer), bootstrap=True
+        )
+        assert accepted["progression"]["status"] == "BOOTSTRAP"
+        assert accepted["progression"]["extension_verified"] is False
+        with EvidenceLedger(tmp_path / "prior.sqlite") as prior_ledger:
+            prior_ledger.append(event_type="prior", aggregate_id="x", payload={"v": 1})
+            prior = LedgerCheckpoint.create(prior_ledger, ledger_signer)
+        with pytest.raises(RollbackDetected, match="previous checkpoint is not trusted"):
+            verify_multi_provider_recovery_export(
+                export, quorum, trusted_signing_keys=trusted(ledger_signer),
+                previous_checkpoint={**prior.to_dict(), "signature": "invalid"},
+            )
+    finally:
+        close_stores(stores)
