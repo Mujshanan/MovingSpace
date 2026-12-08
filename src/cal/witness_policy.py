@@ -381,9 +381,7 @@ def _verify_signature_set(
         public_key = policy.provider_keys[provider_id].get(key_id)
         if public_key is None or not isinstance(signature, str):
             raise WitnessPolicyRejected(f"{side} signer key is not pinned by that policy")
-        if not _verify_signature({"transition": json.loads(message)}, signature, public_key):
-            # _verify_signature canonicalizes its input; the wrapper above must be
-            # the same message envelope used by the signing path.
+        if not _verify_signature(json.loads(message), signature, public_key):
             raise WitnessPolicyRejected(f"invalid {side} transition signature for {provider_id!r}")
     if len(accepted) < policy.required_witnesses:
         raise WitnessPolicyRejected(
