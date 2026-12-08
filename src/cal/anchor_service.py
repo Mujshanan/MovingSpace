@@ -218,6 +218,7 @@ class AnchorHTTPClient:
         provider_id: str,
         pinned_provider_public_key: bytes,
         bearer_token: str,
+        additional_pinned_provider_public_keys: Mapping[str, bytes] | None = None,
         timeout: float = 10.0,
         opener: Any = urlopen,
     ):
@@ -235,6 +236,12 @@ class AnchorHTTPClient:
         self.provider_id = provider_id
         self.pinned_provider_public_key = pinned_provider_public_key
         self.pinned_provider_key_id = _key_id(pinned_provider_public_key)
+        keyring = dict(additional_pinned_provider_public_keys or {})
+        keyring[self.pinned_provider_key_id] = pinned_provider_public_key
+        for key_id, public_key in keyring.items():
+            if not isinstance(public_key, bytes) or len(public_key) != 32 or _key_id(public_key) != key_id:
+                raise ValueError("every additional provider pin must be a 32-byte key with its matching fingerprint")
+        self.pinned_provider_public_keys = dict(keyring)
         self.bearer_token = bearer_token
         self.timeout = timeout
         self._opener = opener
@@ -274,7 +281,7 @@ class AnchorHTTPClient:
         receipt = _receipt_from_dict(response["receipt"])
         checkpoint = _checkpoint_from_dict(response["checkpoint"])
         valid, errors = verify_anchor_receipt(
-            receipt, checkpoint, {self.pinned_provider_key_id: self.pinned_provider_public_key}
+            receipt, checkpoint, self.pinned_provider_public_keys
         )
         if not valid or receipt.provider_id != self.provider_id:
             raise AnchorRejected("provider identity/signature check failed: " + "; ".join(errors))
@@ -287,7 +294,7 @@ class AnchorHTTPClient:
         checkpoint = _checkpoint_from_dict(response["checkpoint"])
         receipt = _receipt_from_dict(response["receipt"])
         valid, errors = verify_anchor_receipt(
-            receipt, checkpoint, {self.pinned_provider_key_id: self.pinned_provider_public_key}
+            receipt, checkpoint, self.pinned_provider_public_keys
         )
         if not valid or receipt.provider_id != self.provider_id:
             raise AnchorRejected("latest anchor receipt failed verification: " + "; ".join(errors))
@@ -304,7 +311,7 @@ class AnchorHTTPClient:
         checkpoint = _checkpoint_from_dict(response["checkpoint"])
         receipt = _receipt_from_dict(response["receipt"])
         valid, errors = verify_anchor_receipt(
-            receipt, checkpoint, {self.pinned_provider_key_id: self.pinned_provider_public_key}
+            receipt, checkpoint, self.pinned_provider_public_keys
         )
         if not valid or receipt.provider_id != self.provider_id:
             raise AnchorRejected("anchor receipt failed verification: " + "; ".join(errors))
