@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import json
 from dataclasses import dataclass
 from typing import Any, Mapping
 
@@ -91,6 +92,50 @@ class PolicyTransition:
             "policy": self.policy.payload(),
             "policy_digest": self.policy.digest,
         }
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            **self.payload(),
+            "old_authorizations": dict(sorted(self.old_authorizations.items())),
+            "new_acceptances": dict(sorted(self.new_acceptances.items())),
+        }
+
+    def to_bytes(self) -> bytes:
+        return canonical_json(self.to_dict()).encode("utf-8")
+
+    @classmethod
+    def from_bytes(cls, raw: bytes | str) -> "PolicyTransition":
+        try:
+            decoded = raw.decode("utf-8") if isinstance(raw, bytes) else raw
+            data = json.loads(decoded)
+        except (UnicodeDecodeError, json.JSONDecodeError, TypeError) as exc:
+            raise PolicyRejected(f"malformed policy transition: {exc}") from exc
+        if canonical_json(data) != decoded:
+            raise PolicyRejected("policy transition is not canonical JSON")
+        if not isinstance(data, dict) or data.get("schema_version") != 1:
+            raise PolicyRejected("unsupported policy transition schema")
+        raw_policy = data.get("policy")
+        if not isinstance(raw_policy, dict):
+            raise PolicyRejected("policy transition requires a policy object")
+        try:
+            policy = WitnessPolicy.create(
+                epoch=raw_policy["epoch"],
+                providers=raw_policy["providers"],
+                threshold=raw_policy["threshold"],
+                predecessor_digest=raw_policy.get("predecessor_digest"),
+            )
+            old = data["old_authorizations"]
+            new = data["new_acceptances"]
+            if not isinstance(old, dict) or not isinstance(new, dict):
+                raise ValueError("signature collections must be objects")
+            if any(not isinstance(k, str) or not isinstance(v, str) for k, v in [*old.items(), *new.items()]):
+                raise ValueError("signature entries must be strings")
+            result = cls(data["previous_digest"], policy, old, new)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise PolicyRejected(f"malformed policy transition fields: {exc}") from exc
+        if data.get("policy_digest") != policy.digest:
+            raise PolicyRejected("policy transition digest mismatch")
+        return result
 
 
 def create_policy_transition(
