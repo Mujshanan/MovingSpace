@@ -364,6 +364,7 @@ class CALEngine:
                 runtime_file_hashes=binding["runtime_file_hashes"],
                 supervised_process_receipt_hash=process_receipt_hash,
                 supervised_bundle_hash=binding["supervised_bundle_hash"],
+                supervised_entrypoint=binding["supervised_entrypoint"],
                 supervised_entrypoint_sha256=entrypoint_sha256,
             )
             self._ledger.append(
