@@ -32,7 +32,8 @@ from .lifecycle import (
 
 __all__ = [
     "AdapterCapabilities", "AnchorHTTPClient", "AnchorRejected", "AnchorStore",
-    "AnchorUnavailable", "EvidenceRecoveryResult", "RollbackDetected", "restore_evidence_export",\n    "serve_anchor_store", "verify_recovery_export", "AnchorProvider", "AnchorReceipt", "Ed25519Signer",
+    "AnchorUnavailable", "EvidenceRecoveryResult", "RollbackDetected", "restore_evidence_export",
+    "serve_anchor_store", "verify_recovery_export", "AnchorProvider", "AnchorReceipt", "Ed25519Signer",
     "EvidenceExport", "EvidenceExportVerification", "KeyRotationRecord", "LedgerCheckpoint",
     "append_key_rotation", "publish_checkpoint", "verify_anchor_receipt", "verify_checkpoint", "ArtifactAttestation", "ArtifactDigest", "ArtifactVerification",
     "AuthorizationDenied", "AuthorizationEvent", "AuthorizationGrant", "AuthorizationService",
