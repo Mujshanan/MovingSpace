@@ -11,6 +11,7 @@ import shutil
 import signal
 import subprocess
 import tempfile
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -200,6 +201,8 @@ class ExecutionReceipt:
     stdout: str
     stderr: str
     bundle_verified_after: bool
+    stdout_truncated: bool
+    stderr_truncated: bool
 
     @property
     def status(self) -> str:
@@ -223,14 +226,44 @@ class ExecutionReceipt:
             "stderr_sha256": self.stderr_sha256,
             "status": self.status,
             "bundle_verified_after": self.bundle_verified_after,
+            "stdout_truncated": self.stdout_truncated,
+            "stderr_truncated": self.stderr_truncated,
         }
+
+
+class _BoundedPipeReader(threading.Thread):
+    """Drain a child pipe fully while retaining only a bounded prefix."""
+
+    def __init__(self, stream: Any, limit: int):
+        super().__init__(daemon=True)
+        self.stream = stream
+        self.limit = limit
+        self.data = bytearray()
+        self.truncated = False
+        self.digest = hashlib.sha256()
+
+    def run(self) -> None:
+        while True:
+            read = getattr(self.stream, "read1", self.stream.read)
+            chunk = read(65536)
+            if not chunk:
+                break
+            self.digest.update(chunk)
+            remaining = max(0, self.limit - len(self.data))
+            if remaining:
+                self.data.extend(chunk[:remaining])
+            if len(chunk) > remaining:
+                self.truncated = True
 
 
 class SupervisedProcessRunner:
     """Launch an explicit command as a child process and capture a bound receipt."""
 
-    def __init__(self, *, ledger: Any | None = None):
+    def __init__(self, *, ledger: Any | None = None, output_limit_bytes: int = 1_000_000):
+        if output_limit_bytes < 0:
+            raise ValueError("output_limit_bytes must be non-negative")
         self.ledger = ledger
+        self.output_limit_bytes = output_limit_bytes
 
     @staticmethod
     def _terminate(process: subprocess.Popen[bytes]) -> str:
@@ -317,18 +350,24 @@ class SupervisedProcessRunner:
                 process.communicate()
                 raise
 
+        stdout_reader = _BoundedPipeReader(process.stdout, self.output_limit_bytes)
+        stderr_reader = _BoundedPipeReader(process.stderr, self.output_limit_bytes)
+        stdout_reader.start()
+        stderr_reader.start()
         timed_out = False
         termination_action = "none"
         try:
-            stdout_bytes, stderr_bytes = process.communicate(timeout=timeout_seconds)
+            process.wait(timeout=timeout_seconds)
         except subprocess.TimeoutExpired:
             timed_out = True
             termination_action = self._terminate(process)
-            stdout_bytes, stderr_bytes = process.communicate()
+            process.wait()
+        stdout_reader.join()
+        stderr_reader.join()
         duration = time.monotonic() - started
         post_errors = bundle.verify()
-        stdout_hash = hashlib.sha256(stdout_bytes).hexdigest()
-        stderr_hash = hashlib.sha256(stderr_bytes).hexdigest()
+        stdout_hash = stdout_reader.digest.hexdigest()
+        stderr_hash = stderr_reader.digest.hexdigest()
         receipt = ExecutionReceipt(
             task_id=task_id, run_id=run_id, bundle_hash=bundle.bundle_hash,
             executable_sha256=executable_hash, argv_hash=argv_hash,
@@ -336,9 +375,11 @@ class SupervisedProcessRunner:
             timed_out=timed_out, termination_action=termination_action,
             duration_seconds=duration, stdout_sha256=stdout_hash,
             stderr_sha256=stderr_hash,
-            stdout=stdout_bytes.decode("utf-8", errors="replace"),
-            stderr=stderr_bytes.decode("utf-8", errors="replace"),
+            stdout=bytes(stdout_reader.data).decode("utf-8", errors="replace"),
+            stderr=bytes(stderr_reader.data).decode("utf-8", errors="replace"),
             bundle_verified_after=not post_errors,
+            stdout_truncated=stdout_reader.truncated,
+            stderr_truncated=stderr_reader.truncated,
         )
         if self.ledger is not None:
             payload = receipt.to_payload()
