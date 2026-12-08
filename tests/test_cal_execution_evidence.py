@@ -1,6 +1,7 @@
 from cal import (
-    CALEngine, EvidenceLedger, ExecutionStatus, RegistryExecutor, TaskSpec,
-    Verdict, VerificationResult, VersionManifest,
+    AuthorizationGrant, AuthorizationService, CALEngine, EvidenceLedger,
+    ExecutionStatus, RegistryExecutor, TaskSpec, Verdict, VerificationResult,
+    VersionManifest,
 )
 
 
@@ -25,6 +26,20 @@ def manifest():
     return VersionManifest("c1", "t1", "m1", "s1", "p1", "v1")
 
 
+def authorization(task):
+    service = AuthorizationService({
+        "engineer-1": AuthorizationGrant(
+            principal_id="engineer-1",
+            operations=frozenset({task.operation}),
+            scopes=frozenset({"execute"}),
+        )
+    })
+    return service.authorize(
+        task_id=task.task_id, operation=task.operation, input_hash=task.input_hash,
+        manifest=manifest(), principal_id="engineer-1", action="execute", scope="execute",
+    )
+
+
 def test_engine_without_ledger_preserves_existing_behavior():
     engine = CALEngine(RegistryExecutor({"solve": lambda inputs: {"y": inputs["x"] + 1}}))
     record = engine.run(TaskSpec("t-1", "solve", {"x": 2}), PassingVerifier())
@@ -38,13 +53,14 @@ def test_success_persists_bound_start_execution_verification_and_terminal(tmp_pa
         engine = CALEngine(
             RegistryExecutor({"solve": lambda inputs: {"y": inputs["x"] + 1}}), ledger
         )
+        task = TaskSpec("t-1", "solve", {"x": 2})
         record = engine.run(
-            TaskSpec("t-1", "solve", {"x": 2}), PassingVerifier(),
-            version_manifest=manifest(),
+            task, PassingVerifier(), version_manifest=manifest(),
+            authorization_event=authorization(task),
         )
         events = ledger.replay(aggregate_id="t-1")
         assert [e.event_type for e in events] == [
-            "cal.run.started", "cal.execution.completed",
+            "cal.authorization", "cal.run.started", "cal.execution.completed",
             "cal.verification.completed", "cal.run_record", "cal.run.completed",
         ]
         assert all(e.payload["input_hash"] == record.input_hash for e in events)
@@ -56,10 +72,12 @@ def test_success_persists_bound_start_execution_verification_and_terminal(tmp_pa
 def test_execution_failure_is_recorded_and_verification_abstains(tmp_path):
     with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
         engine = CALEngine(RegistryExecutor({}), ledger)
-        record = engine.run(TaskSpec("t-2", "missing"), PassingVerifier())
+        task = TaskSpec("t-2", "missing")
+        record = engine.run(task, PassingVerifier(), version_manifest=manifest(),
+                            authorization_event=authorization(task))
         assert record.verification.verdict is Verdict.ABSTAIN
         assert [e.event_type for e in ledger.replay()] == [
-            "cal.run.started", "cal.execution.completed",
+            "cal.authorization", "cal.run.started", "cal.execution.completed",
             "cal.verification.completed", "cal.run_record", "cal.run.completed",
         ]
 
@@ -67,7 +85,9 @@ def test_execution_failure_is_recorded_and_verification_abstains(tmp_path):
 def test_verifier_exception_is_persisted_as_abstain(tmp_path):
     with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
         engine = CALEngine(RegistryExecutor({"solve": lambda _: {"ok": True}}), ledger)
-        record = engine.run(TaskSpec("t-3", "solve"), RaisingVerifier())
+        task = TaskSpec("t-3", "solve")
+        record = engine.run(task, RaisingVerifier(), version_manifest=manifest(),
+                            authorization_event=authorization(task))
         assert record.verification.verdict is Verdict.ABSTAIN
         assert ledger.replay()[-1].event_type == "cal.run.completed"
 
@@ -96,7 +116,9 @@ def test_terminal_append_failure_leaves_detectable_incomplete_run(tmp_path, monk
         engine = CALEngine(RegistryExecutor({"solve": lambda _: {"ok": True}}), ledger)
         import pytest
         with pytest.raises(OSError):
-            engine.run(TaskSpec("t-5", "solve"), PassingVerifier())
+            task = TaskSpec("t-5", "solve")
+            engine.run(task, PassingVerifier(), version_manifest=manifest(),
+                       authorization_event=authorization(task))
         monkeypatch.setattr(ledger, "append", original)
         assert len(engine.incomplete_runs()) == 1
         assert engine.incomplete_runs()[0].task_id == "t-5"
@@ -114,7 +136,9 @@ def test_incomplete_run_survives_restart_and_is_not_relabelled_solver_failure(tm
         engine = CALEngine(RegistryExecutor({"solve": lambda _: {"ok": True}}), ledger)
         import pytest
         with pytest.raises(OSError):
-            engine.run(TaskSpec("t-6", "solve"), None)
+            task = TaskSpec("t-6", "solve")
+            engine.run(task, None, version_manifest=manifest(),
+                       authorization_event=authorization(task))
     with EvidenceLedger(path) as reopened:
         recovered = CALEngine(RegistryExecutor({}), reopened).incomplete_runs()
         assert len(recovered) == 1
