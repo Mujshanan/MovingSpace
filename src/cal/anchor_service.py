@@ -393,7 +393,11 @@ def serve_anchor_store(
     revoked_signing_key_ids: frozenset[str] = frozenset(),
 ) -> ThreadingHTTPServer:
     """Build a server for a TLS-terminating proxy; bind loopback/private interface only."""
-    if host in {"0.0.0.0", "::"}:
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError as exc:
+        raise ValueError("bind using an explicit loopback/private IP address") from exc
+    if not (address.is_loopback or address.is_private):
         raise ValueError("bind to loopback/private interface behind a TLS-terminating proxy")
     server = ThreadingHTTPServer(
         (host, port),
@@ -412,7 +416,10 @@ def verify_recovery_export(
     revoked_signing_key_ids: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
     """Accept only an export whose signed head exactly matches the latest external anchor."""
-    verification = EvidenceExport.verify(raw_export, trusted_signing_keys)
+    provider_keys = {anchor_client.pinned_provider_key_id: anchor_client.pinned_provider_public_key}
+    verification = EvidenceExport.verify(
+        raw_export, trusted_signing_keys, trusted_provider_keys=provider_keys
+    )
     if not verification.valid:
         raise AnchorRejected("recovery export failed offline verification: " +
                              "; ".join(verification.errors))
@@ -438,6 +445,9 @@ def verify_recovery_export(
             "recovery export is not the latest independently anchored checkpoint; "
             "older, divergent and not-yet-anchored heads are rejected"
         )
+    embedded_receipt = document.get("anchor_receipt")
+    if embedded_receipt is not None and embedded_receipt != latest["receipt"]:
+        raise AnchorRejected("exported anchor receipt does not match the latest retained provider receipt")
     valid, errors = verify_anchor_receipt(
         latest["receipt"], anchored_checkpoint,
         {anchor_client.pinned_provider_key_id: anchor_client.pinned_provider_public_key},
@@ -461,10 +471,10 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
 
-    seed_content = Path(args.signing_seed_file).read_bytes().strip()
+    seed_content = Path(args.signing_seed_file).read_bytes()
     if len(seed_content) != 32:
         try:
-            seed_content = base64.b64decode(seed_content, validate=True)
+            seed_content = base64.b64decode(seed_content.strip(), validate=True)
         except ValueError as exc:
             raise SystemExit("signing seed file must contain 32 raw bytes or base64") from exc
     if len(seed_content) != 32:
@@ -488,10 +498,6 @@ def main() -> None:
     finally:
         server.server_close()
         store.close()
-
-
-if __name__ == "__main__":
-    main()
 
 
 @dataclass(frozen=True, slots=True)
@@ -565,3 +571,7 @@ def restore_evidence_export(
             candidate = Path(temporary_name + suffix)
             if candidate.exists():
                 candidate.unlink()
+
+
+if __name__ == "__main__":
+    main()
