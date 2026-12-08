@@ -145,3 +145,16 @@ Private keys are never stored in the ledger or export.
 This release provides the external-anchor interface and receipt verification contract;
 it does not ship a production remote anchor service or trusted timestamp. See
 [CAL-011](docs/CAL_011_SIGNED_EVIDENCE_CHECKPOINTS.md).
+
+
+## CAL-012 — independent anchoring and evidence recovery
+
+CAL now includes a separately deployable SQLite-backed anchor-service reference
+implementation, an HTTPS client with an out-of-band pinned provider key, monotonic
+checkpoint retention with full-chain continuity checks, and verified restoration of a
+fresh ledger from a CAL-011 portable export. The reference service is one-ledger-stream
+per database and must be deployed on a separate host/account behind a TLS reverse proxy.
+Its SQLite store is not WORM and the release does not claim trusted timestamps, HSM,
+transparency-log or production HA guarantees.
+
+See [CAL-012 deployment and recovery](docs/CAL_012_INDEPENDENT_ANCHOR_RECOVERY.md).
