@@ -22,6 +22,7 @@ from .governance import (
     VersionManifest,
 )
 from .ledger import EvidenceLedger, LedgerEvent, LedgerVerification, RunClosureVerification
+from .runtime import RuntimeAttestation, RuntimeFileMeasurement, RuntimeVerification
 from .lifecycle import (
     AdapterCapabilities,
     InvalidTransition,
@@ -55,6 +56,9 @@ __all__ = [
     "OverrideOutcome",
     "RegistryExecutor",
     "RetryPolicy",
+    "RuntimeAttestation",
+    "RuntimeFileMeasurement",
+    "RuntimeVerification",
     "RunClosureVerification",
     "RunRecord",
     "TaskLifecycle",
@@ -67,4 +71,4 @@ __all__ = [
     "content_hash",
 ]
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
