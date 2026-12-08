@@ -105,3 +105,15 @@ and records the exact artifact hashes in the evidence ledger and RunRecord.
 `EvidenceLedger.verify_run_closure(run_id)` checks that the attestation event precedes
 the run and matches its manifest and artifact identity. Local paths are not persisted.
 See `docs/CAL_007_ARTIFACT_ATTESTATION.md`.
+
+
+## CAL-008 — measured execution and runtime identity
+
+Ledger-backed runs now capture a process/runtime measurement bound to the CAL-007
+artifact-set attestation. The measurement includes the Python executable digest,
+implementation/version, platform facts, process ID, executor implementation source,
+selected handler source and code-object digest, and verifier implementation source
+and code-object digest when supplied. CAL remeasures these immediately before
+dispatch and aborts if the measured identity changes. Local paths are excluded from
+durable evidence. This is an in-process measurement, not a hardware or OS root of trust.
+See `docs/CAL_008_MEASURED_RUNTIME_IDENTITY.md`.
