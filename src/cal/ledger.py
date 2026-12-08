@@ -170,6 +170,7 @@ class EvidenceLedger:
         runtime_file_hashes: Mapping[str, str] | None = None,
         supervised_process_receipt_hash: str | None = None,
         supervised_bundle_hash: str | None = None,
+        supervised_entrypoint: str | None = None,
         supervised_entrypoint_sha256: str | None = None,
     ) -> LedgerEvent:
         """Persist a CAL RunRecord without mutating its source object."""
@@ -199,6 +200,7 @@ class EvidenceLedger:
         payload["runtime_file_hashes"] = dict(runtime_file_hashes or {})
         payload["supervised_process_receipt_hash"] = supervised_process_receipt_hash
         payload["supervised_bundle_hash"] = supervised_bundle_hash
+        payload["supervised_entrypoint"] = supervised_entrypoint
         payload["supervised_entrypoint_sha256"] = supervised_entrypoint_sha256
         return self.append(
             event_type="cal.run_record",
@@ -605,10 +607,11 @@ class EvidenceLedger:
             if staged.get("binding_hash") != started.get("artifact_attestation_hash"):
                 errors.append("staged bundle is not bound to the artifact attestation")
             entrypoint = started.get("supervised_entrypoint")
-            entrypoint_digest = started.get("supervised_entrypoint_sha256")
-            file_entries = {item.get("path"): item for item in files if isinstance(item, dict)}
-            if entrypoint not in file_entries or file_entries.get(entrypoint, {}).get("sha256") != entrypoint_digest:
-                errors.append("supervised entrypoint digest does not match staged artifact")
+            if entrypoint is not None:
+                entrypoint_digest = started.get("supervised_entrypoint_sha256")
+                file_entries = {item.get("path"): item for item in files if isinstance(item, dict)}
+                if entrypoint not in file_entries or file_entries.get(entrypoint, {}).get("sha256") != entrypoint_digest:
+                    errors.append("supervised entrypoint digest does not match staged artifact")
             for field in ("executable_sha256", "argv_hash", "process_id"):
                 if started.get(field) != completed.get(field):
                     errors.append(f"process completion {field} does not match launch evidence")
