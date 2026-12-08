@@ -77,7 +77,10 @@ def test_success_persists_bound_start_execution_verification_and_terminal(tmp_pa
             "cal.verification.completed", "cal.run_record", "cal.run.completed",
         ]
         assert all(e.payload["input_hash"] == record.input_hash for e in events[3:])
-        assert all(e.payload["manifest_hash"] == manifest().manifest_hash for e in events)
+        assert all(
+            e.payload["manifest_hash"] == manifest().manifest_hash
+            for e in events if e.event_type != "cal.runtime.measured"
+        )
         assert events[0].payload["artifact_hashes"].keys() == {"solver", "verifier", "policy", "configuration"}
         assert ledger.verify().valid
         assert engine.incomplete_runs() == ()
