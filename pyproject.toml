@@ -12,7 +12,10 @@ license = { text = "Proprietary / license decision pending" }
 authors = [{ name = "MovingSpace contributors" }]
 dependencies = ["cryptography>=42"]
 
-[project.scripts]\ncal-anchor-service = "cal.anchor_service:main"\n\n[project.optional-dependencies]
+[project.scripts]
+cal-anchor-service = "cal.anchor_service:main"
+
+[project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
 
 [tool.setuptools.packages.find]
