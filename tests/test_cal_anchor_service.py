@@ -3,7 +3,9 @@ import threading
 
 import pytest
 
-from cal import (\n    Ed25519Signer, EvidenceExport, EvidenceLedger, LedgerCheckpoint, append_key_rotation,\n)
+from cal import (
+    Ed25519Signer, EvidenceExport, EvidenceLedger, LedgerCheckpoint, append_key_rotation,
+)
 from cal.anchor_service import (
     FilesystemAnchorStore, HTTPAnchorProvider, create_anchor_http_server,
     verify_anchor_receipt_v2,
