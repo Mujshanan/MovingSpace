@@ -262,6 +262,10 @@ def verify_multi_provider_recovery_export(
             "recovery export is not the latest checkpoint retained by the provider quorum"
         )
 
+    if not isinstance(bootstrap, bool):
+        raise RollbackDetected("bootstrap must be an explicit boolean")
+    if bootstrap and previous_checkpoint is not None:
+        raise RollbackDetected("bootstrap and previous_checkpoint are mutually exclusive")
     if previous_checkpoint is None and not bootstrap:
         raise RollbackDetected(
             "strict recovery requires a previously trusted checkpoint; "
