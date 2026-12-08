@@ -166,6 +166,66 @@ class FilesystemAnchorStore:
     def _read_json(self, path: Path) -> dict[str, Any]:
         return json.loads(path.read_text(encoding="utf-8"))
 
+    def _load_latest(self, ledger_id: str, ledger_dir: Path) -> dict[str, Any] | None:
+        """Reconstruct the head from retained signed records; never trust only latest.json."""
+        anchors_dir = ledger_dir / "anchors"
+        if not anchors_dir.exists():
+            return None
+        records: list[tuple[int, dict[str, Any], list[str]]] = []
+        provider_trust = {self.signer.key_id: self.signer.public_key_bytes}
+        for record_path in sorted(anchors_dir.glob("*.json")):
+            if record_path.name.endswith(".evidence.json"):
+                continue
+            record = self._read_json(record_path)
+            checkpoint = record["checkpoint"]
+            receipt = record["receipt"]
+            if record.get("ledger_id") != ledger_id:
+                raise ValueError("anchor record ledger namespace mismatch")
+            checkpoint_hash = checkpoint["checkpoint_hash"]
+            if record_path.stem != checkpoint_hash:
+                raise ValueError("anchor record filename does not match checkpoint identity")
+            evidence_path = anchors_dir / (checkpoint_hash + ".evidence.json")
+            raw = evidence_path.read_bytes()
+            digest = hashlib.sha256(raw).hexdigest()
+            if digest != record.get("evidence_sha256"):
+                raise ValueError("retained evidence export digest mismatch")
+            valid_receipt, receipt_errors = verify_anchor_receipt_v2(
+                receipt, provider_trust, ledger_id=ledger_id,
+                checkpoint=checkpoint, evidence_sha256=digest,
+            )
+            if not valid_receipt:
+                raise ValueError("retained anchor receipt invalid: " + "; ".join(receipt_errors))
+            verification = EvidenceExport.verify(raw, self.trusted_signing_keys)
+            if not verification.valid:
+                raise ValueError("retained evidence export invalid: " + "; ".join(verification.errors))
+            document = json.loads(raw.decode("utf-8"))
+            if document.get("checkpoint") != checkpoint:
+                raise ValueError("retained checkpoint differs from its evidence export")
+            metadata = {
+                "ledger_id": ledger_id, "checkpoint_hash": checkpoint_hash,
+                "head_sequence": checkpoint["head_sequence"], "head_hash": checkpoint["head_hash"],
+                "evidence_sha256": digest, "receipt": receipt,
+            }
+            hashes = [event["event_hash"] for event in document["events"]]
+            records.append((int(checkpoint["head_sequence"]), metadata, hashes))
+        if not records:
+            return None
+        records.sort(key=lambda item: item[0])
+        previous_hashes: list[str] | None = None
+        previous_sequence = -1
+        for sequence, metadata, hashes in records:
+            if sequence == previous_sequence:
+                raise ValueError("anchor store contains conflicting checkpoints at one sequence")
+            if previous_hashes is not None and hashes[:len(previous_hashes)] != previous_hashes:
+                raise ValueError("anchor store contains a forked checkpoint history")
+            if sequence < previous_sequence or len(hashes) != sequence:
+                raise ValueError("anchor store checkpoint sequence is inconsistent")
+            previous_sequence = sequence
+            previous_hashes = hashes
+        latest = records[-1][1]
+        _atomic_write(ledger_dir / "latest.json", canonical_json(latest).encode("utf-8"))
+        return latest
+
     def publish(self, ledger_id: str, checkpoint: Mapping[str, Any],
                 evidence_export: bytes | str) -> AnchorReceiptV2:
         raw = evidence_export.encode("utf-8") if isinstance(evidence_export, str) else evidence_export
@@ -185,9 +245,8 @@ class FilesystemAnchorStore:
         if not _HASH.fullmatch(checkpoint_hash):
             raise ValueError("checkpoint hash is malformed")
         with self._lock:
-            latest_path = ledger_dir / "latest.json"
-            if latest_path.exists():
-                latest = self._read_json(latest_path)
+            latest = self._load_latest(ledger_id, ledger_dir)
+            if latest is not None:
                 latest_seq = int(latest["head_sequence"])
                 incoming_seq = int(checkpoint["head_sequence"])
                 if incoming_seq < latest_seq:
@@ -199,16 +258,6 @@ class FilesystemAnchorStore:
                         raise ValueError("duplicate checkpoint has a different evidence export")
                     saved = self._read_json(anchors_dir / (checkpoint_hash + ".json"))
                     return AnchorReceiptV2.from_dict(saved["receipt"])
-                previous_package = anchors_dir / (latest["checkpoint_hash"] + ".evidence.json")
-                previous_doc = json.loads(previous_package.read_text(encoding="utf-8"))
-                previous_events = previous_doc["events"]
-                incoming_events = document["events"]
-                if len(incoming_events) < len(previous_events):
-                    raise ValueError("history rollback rejected: export omits previously anchored events")
-                old_hashes = [event["event_hash"] for event in previous_events]
-                new_prefix = [event["event_hash"] for event in incoming_events[:len(old_hashes)]]
-                if old_hashes != new_prefix:
-                    raise ValueError("history fork rejected: new export does not extend anchored history")
             receipt = AnchorReceiptV2.create(
                 provider_id=self.provider_id, ledger_id=ledger_id, checkpoint=checkpoint,
                 evidence_sha256=evidence_digest, signer=self.signer,
@@ -231,9 +280,9 @@ class FilesystemAnchorStore:
             return receipt
 
     def latest(self, ledger_id: str) -> dict[str, Any] | None:
-        path = self._ledger_dir(ledger_id) / "latest.json"
+        ledger_dir = self._ledger_dir(ledger_id)
         with self._lock:
-            return self._read_json(path) if path.exists() else None
+            return self._load_latest(ledger_id, ledger_dir)
 
     def recover(self, ledger_id: str, checkpoint_hash: str) -> bytes:
         if not _HASH.fullmatch(checkpoint_hash):
