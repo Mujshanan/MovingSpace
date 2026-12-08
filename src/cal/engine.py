@@ -13,6 +13,7 @@ from .contracts import (
     VerificationResult, content_hash,
 )
 from .ledger import EvidenceLedger
+from .runtime import RuntimeAttestation
 
 
 Handler = collections.abc.Callable[
@@ -93,6 +94,7 @@ class CALEngine:
         authorization_hash = None
         artifact_attestation_hash = None
         artifact_hashes: dict[str, str] = {}
+        runtime_attestation = None
         if self._ledger is not None:
             if version_manifest is None or not manifest_hash:
                 raise ValueError("ledger-backed runs require an exact version_manifest")
@@ -133,6 +135,16 @@ class CALEngine:
             )
             self._ledger.append_authorization_event(authorization_event)
             authorization_hash = authorization_event.event_hash
+            runtime_attestation = RuntimeAttestation.capture(
+                artifact_attestation_hash=artifact_attestation_hash,
+                executor=self._executor,
+                operation=task.operation,
+                verifier=verifier,
+            )
+            self._ledger.append_runtime_attestation(
+                task_id=task.task_id,
+                runtime_attestation=runtime_attestation,
+            )
         binding = {
             "run_id": run_id,
             "task_id": task.task_id,
@@ -142,6 +154,12 @@ class CALEngine:
             "authorization_event_hash": authorization_hash,
             "artifact_attestation_hash": artifact_attestation_hash,
             "artifact_hashes": artifact_hashes,
+            "runtime_bundle_hash": (
+                runtime_attestation.bundle_hash if runtime_attestation is not None else None
+            ),
+            "runtime_file_hashes": (
+                runtime_attestation.file_hashes if runtime_attestation is not None else {}
+            ),
         }
         if self._ledger is not None:
             self._ledger.append(
@@ -165,6 +183,28 @@ class CALEngine:
                 raise ValueError(
                     "artifact attestation changed before dispatch: "
                     + "; ".join(dispatch_check.errors)
+                )
+
+        if self._ledger is not None and runtime_attestation is not None:
+            runtime_check = runtime_attestation.verify(
+                artifact_attestation_hash=artifact_attestation_hash,
+                executor=self._executor,
+                operation=task.operation,
+                verifier=verifier,
+            )
+            if not runtime_check.valid:
+                self._ledger.append(
+                    event_type="cal.run.aborted",
+                    aggregate_id=task.task_id,
+                    payload={
+                        **binding,
+                        "reason": "measured runtime identity changed before dispatch",
+                        "errors": list(runtime_check.errors),
+                    },
+                )
+                raise ValueError(
+                    "measured runtime identity changed before dispatch: "
+                    + "; ".join(runtime_check.errors)
                 )
 
         execution = self._executor.execute(task)
@@ -236,6 +276,8 @@ class CALEngine:
                 authorization_event_hash=authorization_hash,
                 artifact_attestation_hash=artifact_attestation_hash,
                 artifact_hashes=artifact_hashes,
+                runtime_bundle_hash=binding["runtime_bundle_hash"],
+                runtime_file_hashes=binding["runtime_file_hashes"],
             )
             self._ledger.append(
                 event_type="cal.run.completed",
