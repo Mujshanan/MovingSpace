@@ -103,10 +103,6 @@ class CALEngine:
                 raise ValueError("artifact attestation rejected: " + "; ".join(artifact_check.errors))
             artifact_attestation_hash = artifact_attestation.attestation_hash
             artifact_hashes = artifact_attestation.artifact_hashes
-            self._ledger.append_artifact_attestation(
-                task_id=task.task_id,
-                attestation=artifact_attestation,
-            )
             if authorization_event is None:
                 raise ValueError("ledger-backed runs require a successful authorization_event")
             if not authorization_event.authorized:
@@ -131,6 +127,10 @@ class CALEngine:
             auth_unsigned = {key: value for key, value in auth_payload.items() if key != "event_hash"}
             if content_hash(auth_unsigned) != authorization_event.event_hash:
                 raise ValueError("authorization event hash is invalid")
+            self._ledger.append_artifact_attestation(
+                task_id=task.task_id,
+                attestation=artifact_attestation,
+            )
             self._ledger.append_authorization_event(authorization_event)
             authorization_hash = authorization_event.event_hash
         binding = {
