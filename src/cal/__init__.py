@@ -33,7 +33,8 @@ from .lifecycle import (
 __all__ = [
     "AdapterCapabilities", "AnchorProvider", "AnchorReceipt", "AnchorReceiptV2", "Ed25519Signer",
     "EvidenceExport", "EvidenceExportVerification", "KeyRotationRecord", "LedgerCheckpoint",
-    "append_key_rotation", "publish_checkpoint", "verify_anchor_receipt", "verify_checkpoint",\n    "FilesystemAnchorStore", "HTTPAnchorProvider", "create_anchor_http_server", "verify_anchor_receipt_v2", "ArtifactAttestation", "ArtifactDigest", "ArtifactVerification",
+    "append_key_rotation", "publish_checkpoint", "verify_anchor_receipt", "verify_checkpoint",
+    "FilesystemAnchorStore", "HTTPAnchorProvider", "create_anchor_http_server", "verify_anchor_receipt_v2", "ArtifactAttestation", "ArtifactDigest", "ArtifactVerification",
     "AuthorizationDenied", "AuthorizationEvent", "AuthorizationGrant", "AuthorizationService",
     "BundleFile", "CALEngine", "ExecutionBundle", "ExecutionReceipt", "ExecutionResult",
     "ExecutionStatus", "EvidenceLedger", "IncompleteRun", "InvalidTransition", "LedgerEvent",
