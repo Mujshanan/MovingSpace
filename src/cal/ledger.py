@@ -297,6 +297,9 @@ class EvidenceLedger:
         if not run_id.strip():
             raise ValueError("run_id must not be empty")
         errors: list[str] = []
+        ledger_integrity = self.verify()
+        if not ledger_integrity.valid:
+            errors.extend(f"ledger integrity: {error}" for error in ledger_integrity.errors)
         run_events = [
             event for event in self.replay()
             if event.payload.get("run_id") == run_id
@@ -361,7 +364,12 @@ class EvidenceLedger:
                 verification = dict(run_events[2].payload)
                 record = dict(run_events[3].payload)
                 terminal = dict(run_events[4].payload)
-                if record.get("task_id") != task_id or record.get("input_hash") != input_hash:
+                if (
+                    record.get("task_id") != task_id
+                    or record.get("input_hash") != input_hash
+                    or record.get("run_id") != run_id
+                    or record.get("manifest_hash") != manifest_hash
+                ):
                     errors.append("RunRecord identity does not match run-start identity")
                 record_execution = dict(record.get("execution") or {})
                 record_verification = dict(record.get("verification") or {})
