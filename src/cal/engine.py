@@ -143,6 +143,16 @@ class CALEngine:
                 operation=task.operation,
                 verifier=verifier,
             )
+            self._ledger.append_artifact_attestation(
+                task_id=task.task_id,
+                attestation=artifact_attestation,
+            )
+            self._ledger.append_authorization_event(authorization_event)
+            authorization_hash = authorization_event.event_hash
+            self._ledger.append_runtime_attestation(
+                task_id=task.task_id,
+                runtime_attestation=runtime_attestation,
+            )
         supervised_bundle = None
         process_receipt = None
         process_receipt_hash = None
@@ -173,16 +183,6 @@ class CALEngine:
                 raise ValueError("supervised bundle admission failed: " + "; ".join((*bundle_errors, *source_recheck.errors)))
             entrypoint_file = next(item for item in supervised_bundle.files if item.path == supervised_entrypoint)
             entrypoint_sha256 = entrypoint_file.sha256
-            self._ledger.append_artifact_attestation(
-                task_id=task.task_id,
-                attestation=artifact_attestation,
-            )
-            self._ledger.append_authorization_event(authorization_event)
-            authorization_hash = authorization_event.event_hash
-            self._ledger.append_runtime_attestation(
-                task_id=task.task_id,
-                runtime_attestation=runtime_attestation,
-            )
         binding = {
             "run_id": run_id,
             "task_id": task.task_id,
