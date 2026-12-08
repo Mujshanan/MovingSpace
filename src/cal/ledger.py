@@ -50,6 +50,15 @@ class RunClosureVerification:
 class EvidenceLedger:
     """Transactional SQLite event ledger with ordered replay and chain verification."""
 
+@dataclass(frozen=True, slots=True)
+class ProcessClosureVerification:
+    valid: bool
+    run_id: str
+    task_id: str | None
+    event_count: int
+    errors: tuple[str, ...]
+
+
     def __init__(self, path: str | Path, *, timeout: float = 5.0):
         self.path = str(path)
         self._connection = sqlite3.connect(
