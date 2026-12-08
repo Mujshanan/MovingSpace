@@ -8,16 +8,19 @@ MovingSpace is the research software home for moving-space structural sensitivit
 
 CAL runs explicitly registered operations and requires an independent verifier before a result can receive `PASS` or `FAIL`. Successful execution without verification produces `ABSTAIN`.
 
-### Authority and lifecycle invariants
+### Authority, lifecycle and evidence invariants
 
 - Registered handlers only; no dynamic code evaluation or implicit tool execution.
-- Execution success is not verification.
-- Missing, invalid, or failing verification yields `ABSTAIN`.
+- Execution success is not verification. Missing, invalid or failing verification yields `ABSTAIN`.
 - Execution failures are not re-labelled as engineering infeasibility.
 - Retry requires a declared idempotent adapter, an allow-listed retryable error code and remaining attempts.
-- Timeout/cancellation support is declared by adapters; this lifecycle layer does not forcibly interrupt running Python code.
-- The initial hash helper is deterministic for a supported JSON subset, but is not RFC 8785 JCS or a production signature/evidence ledger.
-- This prototype has no production identity registry, authorization system, durable event store, cryptographic signer, distributed queue, worker isolation, or engineering solver.
+- Authorization is fail-closed against explicit principal, operation and scope grants; the host must authenticate principals.
+- Human overrides change workflow disposition only and cannot rewrite evidence or turn `FAIL`/`ABSTAIN` into `PASS`.
+- CAL-004 persists ordered evidence events in SQLite using atomic append, sequence numbers, canonical payloads, hash chaining and a retained ledger head.
+- Ordinary event-row UPDATE/DELETE operations are blocked by database triggers; full verification checks chain links, hashes, sequence continuity and SQLite integrity.
+- Hashing uses a deterministic supported JSON subset, not RFC 8785 JCS; hashes are not digital signatures.
+- The local SQLite file is not WORM storage: a privileged actor can disable triggers, rewrite the database and recompute hashes. External anchoring, trusted timestamps, signatures, backup/replication and production key/identity lifecycle are not provided.
+- CAL remains a verification/evidence kernel, not an engineering solver or professional sign-off authority.
 
 ## MovingSpace scope
 
