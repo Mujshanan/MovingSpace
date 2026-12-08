@@ -81,6 +81,14 @@ class AnchorReceiptV2:
         return {**self.unsigned_payload(), "signature": self.signature}
 
     @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> AnchorReceiptV2:
+        return cls(**{key: data[key] for key in (
+            "schema_version", "provider_id", "ledger_id", "checkpoint_hash",
+            "head_sequence", "head_hash", "evidence_sha256", "anchored_at",
+            "key_id", "signature",
+        )})
+
+    @classmethod
     def create(cls, *, provider_id: str, ledger_id: str,
                checkpoint: Mapping[str, Any], evidence_sha256: str,
                signer: Ed25519Signer, anchored_at: str | None = None) -> AnchorReceiptV2:
@@ -190,7 +198,7 @@ class FilesystemAnchorStore:
                     if evidence_digest != latest["evidence_sha256"]:
                         raise ValueError("duplicate checkpoint has a different evidence export")
                     saved = self._read_json(anchors_dir / (checkpoint_hash + ".json"))
-                    return AnchorReceiptV2(**saved["receipt"])
+                    return AnchorReceiptV2.from_dict(saved["receipt"])
                 previous_package = anchors_dir / (latest["checkpoint_hash"] + ".evidence.json")
                 previous_doc = json.loads(previous_package.read_text(encoding="utf-8"))
                 previous_events = previous_doc["events"]
@@ -238,9 +246,11 @@ class FilesystemAnchorStore:
         record = self._read_json(path.with_name(checkpoint_hash + ".json"))
         if hashlib.sha256(raw).hexdigest() != record["evidence_sha256"]:
             raise ValueError("stored evidence export digest mismatch")
-        valid, errors = EvidenceExport.verify(raw, self.trusted_signing_keys)
-        if not valid:
-            raise ValueError("stored evidence export failed verification: " + "; ".join(errors))
+        verification = EvidenceExport.verify(raw, self.trusted_signing_keys)
+        if not verification.valid:
+            raise ValueError(
+                "stored evidence export failed verification: " + "; ".join(verification.errors)
+            )
         return raw
 
 
@@ -278,7 +288,7 @@ class HTTPAnchorProvider:
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")
             raise RuntimeError(f"anchor service HTTP {exc.code}: {detail}") from exc
-        return AnchorReceiptV2(**payload["receipt"])
+        return AnchorReceiptV2.from_dict(payload["receipt"])
 
     def latest(self, ledger_id: str) -> Mapping[str, Any] | None:
         path = "/v1/ledgers/" + urllib.parse.quote(ledger_id, safe="") + "/latest"
