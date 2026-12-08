@@ -33,7 +33,7 @@ from cal import (
     TaskState,
 )
 
-lifecycle = TaskLifecycle("demo-1")
+lifecycle = TaskLifecycle("demo-1", "solve")
 lifecycle.validate()
 lifecycle.enqueue()
 lifecycle.start()
