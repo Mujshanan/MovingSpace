@@ -20,7 +20,7 @@ from .governance import (
     OverrideOutcome,
     VersionManifest,
 )
-from .ledger import EvidenceLedger, LedgerEvent, LedgerVerification
+from .ledger import EvidenceLedger, LedgerEvent, LedgerVerification, RunClosureVerification
 from .lifecycle import (
     AdapterCapabilities,
     InvalidTransition,
@@ -51,6 +51,7 @@ __all__ = [
     "OverrideOutcome",
     "RegistryExecutor",
     "RetryPolicy",
+    "RunClosureVerification",
     "RunRecord",
     "TaskLifecycle",
     "TaskSpec",
@@ -62,4 +63,4 @@ __all__ = [
     "content_hash",
 ]
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
