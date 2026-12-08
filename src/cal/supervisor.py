@@ -9,7 +9,6 @@ import hashlib
 import os
 import shutil
 import signal
-import stat
 import subprocess
 import tempfile
 import time
@@ -130,8 +129,11 @@ class ExecutionBundle:
     @classmethod
     def stage(cls, files: Mapping[str, bytes], root: str | Path) -> StagedBundle:
         bundle_hash, entries = cls.create(files)
-        destination_root = Path(root).resolve()
-        destination_root.mkdir(parents=True, exist_ok=True)
+        requested_root = Path(root)
+        requested_root.mkdir(parents=True, exist_ok=True)
+        if requested_root.is_symlink() or not requested_root.is_dir():
+            raise ValueError("staging root must be a regular directory")
+        destination_root = requested_root.resolve()
         if destination_root.is_symlink() or not destination_root.is_dir():
             raise ValueError("staging root must be a regular directory")
         destination = destination_root / bundle_hash
@@ -272,7 +274,7 @@ class SupervisedProcessRunner:
         executable_hash = hashlib.sha256(executable_path.read_bytes()).hexdigest()
         argv = [str(executable_path), *command[1:]]
         argv_hash = content_hash(argv)
-        safe_env = {"PATH": os.environ.get("PATH", ""), "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"}
+        safe_env = {"PATH": os.defpath, "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"}
         if os.name == "nt" and "SystemRoot" in os.environ:
             safe_env["SystemRoot"] = os.environ["SystemRoot"]
         if env is not None:

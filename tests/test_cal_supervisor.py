@@ -77,10 +77,9 @@ def test_supervised_runner_enforces_timeout(tmp_path):
 
 def test_bundle_mutation_is_detected_after_process(tmp_path):
     bundle = ExecutionBundle.stage({"payload.txt": b"x"}, tmp_path / "bundles")
-    bundle.path.chmod(0o755)
-    (bundle.path / "payload.txt").chmod(0o644)
     script = (
         "from pathlib import Path; "
+        "Path('.').chmod(0o755); "
         "p=Path('payload.txt'); p.chmod(0o644); p.write_bytes(b'changed')"
     )
     receipt = SupervisedProcessRunner().run(
