@@ -75,6 +75,10 @@ def test_disjoint_provider_sets_require_old_and_new_majorities():
     verify_witness_policy_transition(
         old_policy, new_policy, transition, current_checkpoint_hash="b" * 64
     )
+    restored_transition = type(transition).from_bytes(transition.to_bytes())
+    verify_witness_policy_transition(
+        old_policy, new_policy, restored_transition, current_checkpoint_hash="b" * 64
+    )
     assert len(transition.old_signatures) == 2
     assert len(transition.new_signatures) == 2
 
@@ -212,3 +216,26 @@ def test_same_policy_epoch_cannot_be_reused_for_a_fork():
         verify_witness_policy_transition(
             old_policy, successor_b, transition, current_checkpoint_hash="b" * 64
         )
+
+
+
+def test_policy_and_transition_reject_noncanonical_or_extended_documents():
+    signers = {f"p{i}": Ed25519Signer.generate() for i in range(3)}
+    old_policy = make_policy("project-A", 0, None, signers, 2, "a" * 64)
+    new_policy = make_policy(
+        "project-A", 1, old_policy.policy_hash, signers, 2, "b" * 64
+    )
+    transition = WitnessPolicyTransition.create(
+        old_policy, new_policy, current_checkpoint_hash="b" * 64,
+        old_signers=signers, new_signers=signers,
+    )
+
+    extended_policy = old_policy.to_dict()
+    extended_policy["unrecognized"] = "must not be ignored"
+    with pytest.raises(WitnessPolicyRejected, match="unexpected fields"):
+        WitnessPolicy.from_dict(extended_policy)
+
+    extended_transition = transition.to_dict()
+    extended_transition["unrecognized"] = "must not be ignored"
+    with pytest.raises(WitnessPolicyRejected, match="unexpected fields"):
+        WitnessPolicyTransition.from_dict(extended_transition)
