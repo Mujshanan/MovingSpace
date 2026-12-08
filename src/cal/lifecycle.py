@@ -75,10 +75,13 @@ class InvalidTransition(ValueError):
 class TaskLifecycle:
     """In-memory state machine; durable event storage is deliberately out of scope."""
 
-    def __init__(self, task_id: str):
+    def __init__(self, task_id: str, operation: str):
         if not isinstance(task_id, str) or not task_id.strip():
             raise ValueError("task_id must be a non-empty string")
+        if not isinstance(operation, str) or not operation.strip():
+            raise ValueError("operation must be a non-empty string")
         self.task_id = task_id
+        self.operation = operation
         self.state = TaskState.CREATED
         self.attempt = 0
         self._events: list[LifecycleEvent] = [
@@ -89,6 +92,7 @@ class TaskLifecycle:
                 to_state=TaskState.CREATED,
                 reason="Task lifecycle created.",
                 attempt=0,
+                details={"operation": operation},
             )
         ]
 
@@ -160,11 +164,13 @@ class TaskLifecycle:
         adapter: AdapterCapabilities,
         retry_policy: RetryPolicy,
     ) -> bool:
-        """Record failure; queue a retry only for declared idempotent/retryable adapters."""
+        """Record failure; retry only for the adapter bound to this task and its policy."""
         if self.state is not TaskState.RUNNING:
             raise InvalidTransition("only RUNNING tasks can fail")
         if not isinstance(error_code, str) or not error_code.strip():
             raise ValueError("error_code must not be empty")
+        if adapter.operation != self.operation:
+            raise InvalidTransition("adapter operation does not match task operation")
         retry = (
             adapter.idempotent
             and error_code in adapter.retryable_error_codes
@@ -173,13 +179,18 @@ class TaskLifecycle:
         self._transition(
             TaskState.FAILED,
             reason,
-            details={"error_code": error_code, "retry_scheduled": retry},
+            details={
+                "adapter_id": adapter.adapter_id,
+                "operation": adapter.operation,
+                "error_code": error_code,
+                "retry_scheduled": retry,
+            },
         )
         if retry:
             self._transition(
                 TaskState.QUEUED,
                 "Retry authorized by adapter declaration and retry policy.",
-                details={"after_attempt": self.attempt},
+                details={"after_attempt": self.attempt, "adapter_id": adapter.adapter_id},
                 allow_terminal_source=True,
             )
         return retry
@@ -196,13 +207,20 @@ class TaskLifecycle:
         self._transition(TaskState.CANCELLED, reason)
 
     def record_adapter_timeout(self, adapter: AdapterCapabilities) -> None:
-        """Record a timeout reported by an adapter that declares timeout support."""
+        """Record a timeout reported by a matching adapter that declares timeout support."""
         if not adapter.supports_timeout:
             raise InvalidTransition("adapter does not declare timeout support")
+        if adapter.operation != self.operation:
+            raise InvalidTransition("adapter operation does not match task operation")
         if self.state is not TaskState.RUNNING:
             raise InvalidTransition("timeout can only be recorded for a RUNNING task")
         self._transition(
             TaskState.FAILED,
             "Adapter reported execution timeout.",
-            details={"error_code": "EXECUTION_TIMEOUT", "retry_scheduled": False},
+            details={
+                "adapter_id": adapter.adapter_id,
+                "operation": adapter.operation,
+                "error_code": "EXECUTION_TIMEOUT",
+                "retry_scheduled": False,
+            },
         )
