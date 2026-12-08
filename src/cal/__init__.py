@@ -1,4 +1,5 @@
 """CAL: Certified Automation Loop — verification, lifecycle, and governance kernel."""
+from .attestation import ArtifactAttestation, ArtifactDigest, ArtifactVerification
 from .contracts import (
     ExecutionResult,
     ExecutionStatus,
@@ -32,6 +33,9 @@ from .lifecycle import (
 
 __all__ = [
     "AdapterCapabilities",
+    "ArtifactAttestation",
+    "ArtifactDigest",
+    "ArtifactVerification",
     "AuthorizationDenied",
     "AuthorizationEvent",
     "AuthorizationGrant",
@@ -63,4 +67,4 @@ __all__ = [
     "content_hash",
 ]
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
