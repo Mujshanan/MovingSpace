@@ -36,6 +36,17 @@ class LedgerVerification:
     errors: tuple[str, ...]
 
 
+@dataclass(frozen=True, slots=True)
+class RunClosureVerification:
+    valid: bool
+    run_id: str
+    task_id: str | None
+    input_hash: str | None
+    manifest_hash: str | None
+    event_count: int
+    errors: tuple[str, ...]
+
+
 class EvidenceLedger:
     """Transactional SQLite event ledger with ordered replay and chain verification."""
 
@@ -280,6 +291,99 @@ class EvidenceLedger:
             )
         except sqlite3.DatabaseError as exc:
             return LedgerVerification(False, 0, _GENESIS_HASH, (str(exc),))
+
+    def verify_run_closure(self, run_id: str) -> RunClosureVerification:
+        """Verify that one run closes over its authorization, manifest, outputs and verdict."""
+        if not run_id.strip():
+            raise ValueError("run_id must not be empty")
+        errors: list[str] = []
+        run_events = [
+            event for event in self.replay()
+            if event.payload.get("run_id") == run_id
+        ]
+        expected_types = [
+            "cal.run.started",
+            "cal.execution.completed",
+            "cal.verification.completed",
+            "cal.run_record",
+            "cal.run.completed",
+        ]
+        actual_types = [event.event_type for event in run_events]
+        if actual_types != expected_types:
+            errors.append(
+                f"run event sequence mismatch: expected {expected_types}, found {actual_types}"
+            )
+        start = run_events[0] if run_events else None
+        binding = dict(start.payload) if start else {}
+        task_id = binding.get("task_id")
+        input_hash = binding.get("input_hash")
+        manifest_hash = binding.get("manifest_hash")
+        if not task_id or not input_hash or not manifest_hash:
+            errors.append("run identity is missing task, input, or version-manifest binding")
+
+        authorization_hash = binding.get("authorization_event_hash")
+        authorization_events = [
+            event for event in self.replay()
+            if event.event_type == "cal.authorization"
+            and event.payload.get("event_hash") == authorization_hash
+        ]
+        if not authorization_hash or len(authorization_events) != 1:
+            errors.append("exactly one matching authorization event is required")
+        else:
+            auth_event = authorization_events[0]
+            auth = dict(auth_event.payload)
+            auth_unsigned = {key: value for key, value in auth.items() if key != "event_hash"}
+            if content_hash(auth_unsigned) != authorization_hash:
+                errors.append("authorization event's own hash is invalid")
+            if auth_event.sequence >= (start.sequence if start else 0):
+                errors.append("authorization event must precede run start")
+            for field, expected in (
+                ("task_id", task_id),
+                ("operation", binding.get("operation")),
+                ("input_hash", input_hash),
+                ("manifest_hash", manifest_hash),
+            ):
+                if auth.get(field) != expected:
+                    errors.append(f"authorization {field} does not match run identity")
+            if auth.get("authorized") is not True:
+                errors.append("run authorization is not an affirmative decision")
+
+        if run_events:
+            for event in run_events:
+                for field in (
+                    "run_id", "task_id", "operation", "input_hash",
+                    "manifest_hash", "authorization_event_hash",
+                ):
+                    if event.payload.get(field) != binding.get(field):
+                        errors.append(f"{event.event_type} has inconsistent {field}")
+            if len(run_events) == 5:
+                execution = dict(run_events[1].payload)
+                verification = dict(run_events[2].payload)
+                record = dict(run_events[3].payload)
+                terminal = dict(run_events[4].payload)
+                if record.get("task_id") != task_id or record.get("input_hash") != input_hash:
+                    errors.append("RunRecord identity does not match run-start identity")
+                record_execution = dict(record.get("execution") or {})
+                record_verification = dict(record.get("verification") or {})
+                if record_execution.get("status") != execution.get("status"):
+                    errors.append("RunRecord execution status does not match execution event")
+                if record.get("output_hash") != execution.get("output_hash"):
+                    errors.append("RunRecord output hash does not match execution event")
+                if record_verification.get("verdict") != verification.get("verdict"):
+                    errors.append("RunRecord verdict does not match verification event")
+                if terminal.get("verdict") != verification.get("verdict"):
+                    errors.append("terminal verdict does not match verification event")
+                if execution.get("status") == "FAILED" and verification.get("verdict") != "ABSTAIN":
+                    errors.append("failed execution must not close with a verifier PASS or FAIL")
+        return RunClosureVerification(
+            valid=not errors,
+            run_id=run_id,
+            task_id=task_id,
+            input_hash=input_hash,
+            manifest_hash=manifest_hash,
+            event_count=len(run_events),
+            errors=tuple(errors),
+        )
 
     def close(self) -> None:
         self._connection.close()
