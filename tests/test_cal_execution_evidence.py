@@ -100,13 +100,18 @@ def test_verifier_exception_is_persisted_as_abstain(tmp_path):
 def test_start_append_failure_prevents_dispatch(tmp_path, monkeypatch):
     called = []
     with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
-        def fail(**kwargs):
-            raise OSError("disk unavailable")
-        monkeypatch.setattr(ledger, "append", fail)
+        original = ledger.append
+        def fail_start(**kwargs):
+            if kwargs["event_type"] == "cal.run.started":
+                raise OSError("disk unavailable")
+            return original(**kwargs)
+        monkeypatch.setattr(ledger, "append", fail_start)
         engine = CALEngine(RegistryExecutor({"solve": lambda _: called.append(True) or {}}), ledger)
+        task = TaskSpec("t-4", "solve")
         import pytest
         with pytest.raises(OSError):
-            engine.run(TaskSpec("t-4", "solve"), None)
+            engine.run(task, None, version_manifest=manifest(),
+                       authorization_event=authorization(task))
     assert called == []
 
 
