@@ -93,8 +93,9 @@ Recovery requires all of the following:
 2. The provider quorum returns a valid bundle of distinct pinned receipts.
 3. The export's checkpoint exactly matches the latest checkpoint retained by that
    quorum; older, divergent, and not-yet-quorum-witnessed exports are rejected.
-4. If `previous_checkpoint` is supplied, CAL-013 progression verification checks
-   that the full current event history extends that previously accepted checkpoint.
+4. If `previous_checkpoint` is supplied, CAL verifies it as a trusted signed historical
+   prefix (including signing-key rotation lineage), then checks that the full current
+   event history extends that checkpoint.
 5. The destination does not already exist. Reconstruction occurs in a temporary
    database; every restored event hash and the final ledger head are rechecked before
    atomic hard-link publication.
@@ -137,7 +138,7 @@ single-provider receipt to avoid treating it as a quorum.
 
 CAL-014 tests cover quorum publication, outage tolerance, threshold failure, a newer
 minority head, same-sequence provider forks, provider database reopen, recovery after
-the original ledger host is absent, stale/tampered exports, optional progression,
+the original ledger host is absent, stale/tampered exports, trusted historical-prefix verification, optional progression,
 atomic restore, and provider-key identity constraints. Exact-head Deepnote and GitHub
 Actions results must be recorded against the final commit before the draft PR is
 considered validated.
