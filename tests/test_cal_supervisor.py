@@ -145,3 +145,20 @@ def test_ledger_rejects_supervised_execution_after_bundle_mutation(tmp_path):
         closure = ledger.verify_supervised_execution("run-mutated")
         assert not closure.valid
         assert any("post-execution verification" in error for error in closure.errors)
+
+
+
+def test_supervised_runner_bounds_retained_output_but_hashes_full_stream(tmp_path):
+    bundle = ExecutionBundle.stage({"payload.txt": b"x"}, tmp_path / "bundles")
+    runner = SupervisedProcessRunner(output_limit_bytes=128)
+    receipt = runner.run(
+        bundle, [sys.executable, "-c", "import sys; sys.stdout.write('A' * 10000); sys.stderr.write('B' * 9000)"],
+        task_id="task-output-limit", run_id="run-output-limit",
+    )
+    assert receipt.status == "SUCCEEDED"
+    assert len(receipt.stdout.encode("utf-8")) == 128
+    assert len(receipt.stderr.encode("utf-8")) == 128
+    assert receipt.stdout_truncated
+    assert receipt.stderr_truncated
+    assert len(receipt.stdout_sha256) == 64
+    assert len(receipt.stderr_sha256) == 64
