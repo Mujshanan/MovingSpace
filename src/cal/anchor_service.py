@@ -10,6 +10,7 @@ import base64
 import json
 import secrets
 import sqlite3
+import tempfile
 import threading
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -19,6 +20,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
+from .ledger import EvidenceLedger
 from .anchoring import (
     AnchorReceipt,
     Ed25519Signer,
@@ -489,3 +491,79 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True, slots=True)
+class EvidenceRecoveryResult:
+    destination: str
+    event_count: int
+    head_hash: str
+    checkpoint_hash: str
+    anchor_receipt: Mapping[str, Any]
+
+
+def restore_evidence_export(
+    raw_export: bytes,
+    destination: str | Path,
+    anchor_client: AnchorHTTPClient,
+    *,
+    trusted_signing_keys: Mapping[str, bytes],
+    revoked_signing_key_ids: frozenset[str] = frozenset(),
+) -> EvidenceRecoveryResult:
+    """Verify against the independent latest anchor, then rebuild a fresh SQLite ledger.
+
+    The destination must not already exist. Reconstruction occurs in a temporary
+    database in the destination directory; it is published only after every event
+    hash and the final ledger head have been rechecked.
+    """
+    accepted = verify_recovery_export(
+        raw_export, anchor_client, trusted_signing_keys=trusted_signing_keys,
+        revoked_signing_key_ids=revoked_signing_key_ids,
+    )
+    target = Path(destination)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists():
+        raise FileExistsError(f"recovery destination already exists: {target}")
+    document = json.loads(raw_export.decode("utf-8"))
+    events = document["events"]
+    checkpoint = accepted["checkpoint"]
+    fd, temporary_name = tempfile.mkstemp(
+        prefix=f".{target.name}.restore-", suffix=".sqlite", dir=target.parent
+    )
+    os.close(fd)
+    try:
+        with EvidenceLedger(temporary_name) as ledger:
+            for expected, source_event in enumerate(events, start=1):
+                restored = ledger.append(
+                    event_type=source_event["event_type"],
+                    aggregate_id=source_event["aggregate_id"],
+                    payload=source_event["payload"],
+                )
+                if (
+                    restored.sequence != expected
+                    or restored.previous_hash != source_event["previous_hash"]
+                    or restored.event_hash != source_event["event_hash"]
+                ):
+                    raise AnchorRejected(f"restored event hash mismatch at sequence {expected}")
+            result = ledger.verify()
+            if (
+                not result.valid
+                or result.event_count != checkpoint["head_sequence"]
+                or result.last_hash != checkpoint["head_hash"]
+            ):
+                raise AnchorRejected("reconstructed ledger does not match the anchored checkpoint")
+        # Hard-link publication is atomic and refuses to overwrite an existing destination.
+        os.link(temporary_name, target)
+        return EvidenceRecoveryResult(
+            destination=str(target), event_count=len(events),
+            head_hash=checkpoint["head_hash"], checkpoint_hash=checkpoint["checkpoint_hash"],
+            anchor_receipt=dict(accepted["receipt"]),
+        )
+    finally:
+        for suffix in ("", "-journal", "-wal", "-shm"):
+            candidate = Path(temporary_name + suffix)
+            if candidate.exists():
+                candidate.unlink()
