@@ -81,18 +81,50 @@ class CALEngine:
     def run(
         self, task: TaskSpec, verifier: Verifier | None, *,
         version_manifest: Any | None = None,
+        authorization_event: Any | None = None,
     ) -> RunRecord:
         run_id = str(uuid.uuid4())
         manifest_hash = (
             getattr(version_manifest, "manifest_hash", None)
             if version_manifest is not None else None
         )
+        authorization_hash = None
+        if self._ledger is not None:
+            if version_manifest is None or not manifest_hash:
+                raise ValueError("ledger-backed runs require an exact version_manifest")
+            if authorization_event is None:
+                raise ValueError("ledger-backed runs require a successful authorization_event")
+            if not authorization_event.authorized:
+                raise PermissionError("authorization event is denied")
+            expected_auth = {
+                "task_id": task.task_id,
+                "operation": task.operation,
+                "input_hash": task.input_hash,
+                "manifest_hash": manifest_hash,
+            }
+            for field, expected in expected_auth.items():
+                if getattr(authorization_event, field, None) != expected:
+                    raise ValueError(f"authorization event {field} does not match run")
+            auth_payload = {
+                field: getattr(authorization_event, field)
+                for field in (
+                    "sequence", "task_id", "operation", "input_hash",
+                    "manifest_hash", "principal_id", "action", "scope",
+                    "authorized", "reason", "previous_event_hash", "event_hash",
+                )
+            }
+            auth_unsigned = {key: value for key, value in auth_payload.items() if key != "event_hash"}
+            if content_hash(auth_unsigned) != authorization_event.event_hash:
+                raise ValueError("authorization event hash is invalid")
+            self._ledger.append_authorization_event(authorization_event)
+            authorization_hash = authorization_event.event_hash
         binding = {
             "run_id": run_id,
             "task_id": task.task_id,
             "operation": task.operation,
             "input_hash": task.input_hash,
             "manifest_hash": manifest_hash,
+            "authorization_event_hash": authorization_hash,
         }
         if self._ledger is not None:
             self._ledger.append(
