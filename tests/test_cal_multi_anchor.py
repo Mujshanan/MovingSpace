@@ -203,6 +203,7 @@ def test_restart_provider_stores_then_restore_without_original_ledger_host(tmp_p
             export,
             recovery,
             trusted_signing_keys=trusted(ledger_signer),
+            bootstrap=True,
         )
         assert accepted["checkpoint"]["checkpoint_hash"] == checkpoint.checkpoint_hash
         assert accepted["provider_ids"] == ("provider-a", "provider-b", "provider-c")
@@ -213,6 +214,7 @@ def test_restart_provider_stores_then_restore_without_original_ledger_host(tmp_p
             destination,
             recovery,
             trusted_signing_keys=trusted(ledger_signer),
+            bootstrap=True,
         )
         assert result.event_count == 3
         assert result.checkpoint_hash == checkpoint.checkpoint_hash
@@ -227,6 +229,7 @@ def test_restart_provider_stores_then_restore_without_original_ledger_host(tmp_p
                 destination,
                 recovery,
                 trusted_signing_keys=trusted(ledger_signer),
+                bootstrap=True,
             )
     finally:
         close_stores(reopened_stores)
