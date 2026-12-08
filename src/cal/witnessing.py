@@ -212,10 +212,10 @@ def verify_checkpoint_progression(
     current_checkpoint: Mapping[str, Any],
     current_events: Sequence[Mapping[str, Any]],
 ) -> CheckpointProgression:
-    """Verify that a newer checkpoint extends the prior head through valid event hashes.
+    """Verify complete event-chain continuity from the genesis record to current head.
 
-    current_events must be the complete event history represented by the current
-    checkpoint. CAL checkpoint signatures must still be checked against CAL trust roots.
+    The complete ordered history is required even for an unchanged checkpoint.
+    CAL checkpoint signatures must still be checked against CAL trust roots.
     """
     previous_sequence, previous_head, previous_hash = _validate_checkpoint_shape(
         previous_checkpoint
@@ -225,19 +225,29 @@ def verify_checkpoint_progression(
     )
     if current_sequence < previous_sequence:
         raise WitnessRejected("checkpoint rollback detected: sequence moved backwards")
+    if current_sequence == previous_sequence and (
+        current_hash != previous_hash or current_head != previous_head
+    ):
+        raise WitnessRejected("same-sequence checkpoint fork detected")
     if len(current_events) != current_sequence:
         raise WitnessRejected("current event history is incomplete or has extra events")
 
     previous_event_hash = _GENESIS_HASH
     for expected_sequence, event in enumerate(current_events, start=1):
         try:
-            if event.get("sequence") != expected_sequence:
+            if not isinstance(event, Mapping):
+                raise WitnessRejected(f"event at sequence {expected_sequence} is not a mapping")
+            actual_sequence = event.get("sequence")
+            if (
+                isinstance(actual_sequence, bool)
+                or actual_sequence != expected_sequence
+            ):
                 raise WitnessRejected(f"event sequence mismatch at {expected_sequence}")
             if event.get("previous_hash") != previous_event_hash:
                 raise WitnessRejected(f"event previous-hash mismatch at {expected_sequence}")
             digest = content_hash({
                 "schema_version": 1,
-                "sequence": event["sequence"],
+                "sequence": actual_sequence,
                 "event_type": event["event_type"],
                 "aggregate_id": event["aggregate_id"],
                 "payload": event["payload"],
@@ -246,21 +256,16 @@ def verify_checkpoint_progression(
             if digest != event.get("event_hash"):
                 raise WitnessRejected(f"event hash mismatch at {expected_sequence}")
             previous_event_hash = digest
-        except (KeyError, TypeError, AttributeError) as exc:
-            raise WitnessRejected(f"malformed event at sequence {expected_sequence}: {exc}") from exc
-
-    if current_sequence == previous_sequence:
-        if current_hash != previous_hash or current_head != previous_head:
-            raise WitnessRejected("same-sequence checkpoint fork detected")
-        if previous_event_hash != current_head:
-            raise WitnessRejected("event history does not match unchanged checkpoint head")
-        return CheckpointProgression(
-            "UNCHANGED", previous_sequence, current_sequence,
-            previous_hash, current_hash, True,
-        )
+        except (KeyError, TypeError, AttributeError, ValueError) as exc:
+            if isinstance(exc, WitnessRejected):
+                raise
+            raise WitnessRejected(
+                f"malformed event at sequence {expected_sequence}: {exc}"
+            ) from exc
 
     expected_prior_head = (
-        _GENESIS_HASH if previous_sequence == 0
+        _GENESIS_HASH
+        if previous_sequence == 0
         else current_events[previous_sequence - 1]["event_hash"]
     )
     if expected_prior_head != previous_head:
@@ -268,7 +273,7 @@ def verify_checkpoint_progression(
     if previous_event_hash != current_head:
         raise WitnessRejected("current event history does not match the current checkpoint head")
 
+    status = "UNCHANGED" if current_sequence == previous_sequence else "ADVANCED"
     return CheckpointProgression(
-        "ADVANCED", previous_sequence, current_sequence,
-        previous_hash, current_hash, True,
+        status, previous_sequence, current_sequence, previous_hash, current_hash, True
     )
