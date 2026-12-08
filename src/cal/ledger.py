@@ -168,6 +168,9 @@ class EvidenceLedger:
         artifact_hashes: Mapping[str, str] | None = None,
         runtime_bundle_hash: str | None = None,
         runtime_file_hashes: Mapping[str, str] | None = None,
+        supervised_process_receipt_hash: str | None = None,
+        supervised_bundle_hash: str | None = None,
+        supervised_entrypoint_sha256: str | None = None,
     ) -> LedgerEvent:
         """Persist a CAL RunRecord without mutating its source object."""
         from dataclasses import asdict
@@ -194,6 +197,9 @@ class EvidenceLedger:
         payload["artifact_hashes"] = dict(artifact_hashes or {})
         payload["runtime_bundle_hash"] = runtime_bundle_hash
         payload["runtime_file_hashes"] = dict(runtime_file_hashes or {})
+        payload["supervised_process_receipt_hash"] = supervised_process_receipt_hash
+        payload["supervised_bundle_hash"] = supervised_bundle_hash
+        payload["supervised_entrypoint_sha256"] = supervised_entrypoint_sha256
         return self.append(
             event_type="cal.run_record",
             aggregate_id=record.task_id,
@@ -554,7 +560,11 @@ class EvidenceLedger:
                 errors.append("staged bundle manifest must contain files")
                 files = []
             try:
-                calculated = content_hash({"schema_version": 1, "files": files})
+                calculated = content_hash({
+                "schema_version": 1,
+                "binding_hash": staged.get("binding_hash"),
+                "files": files,
+            })
             except (TypeError, ValueError):
                 calculated = None
                 errors.append("staged bundle manifest is not canonical JSON data")
