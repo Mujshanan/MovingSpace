@@ -284,7 +284,7 @@ def test_optional_previous_checkpoint_progression_is_enforced(tmp_path):
         wrong_previous = dict(previous.to_dict())
         wrong_previous["head_sequence"] = 2
         wrong_previous["event_count"] = 2
-        with pytest.raises(RollbackDetected, match="progression"):
+        with pytest.raises(RollbackDetected, match="previous checkpoint is not trusted"):
             verify_multi_provider_recovery_export(
                 export,
                 quorum,
