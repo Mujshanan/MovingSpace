@@ -248,8 +248,12 @@ class HTTPAnchorProvider:
     """CAL client for a separately hosted CAL-012 service."""
 
     def __init__(self, base_url: str, *, bearer_token: str, timeout: float = 15.0):
-        if not base_url.startswith("https://") and not base_url.startswith("http://127.0.0.1"):
+        parsed = urllib.parse.urlsplit(base_url)
+        loopback_http = parsed.scheme == "http" and parsed.hostname in {"127.0.0.1", "localhost", "::1"}
+        if parsed.scheme != "https" and not loopback_http:
             raise ValueError("anchor service URL must use HTTPS (HTTP is allowed only on loopback)")
+        if not parsed.netloc or parsed.username or parsed.password:
+            raise ValueError("anchor service URL must have a host and must not embed credentials")
         if not bearer_token:
             raise ValueError("bearer_token must not be empty")
         self.base_url = base_url.rstrip("/")
@@ -294,7 +298,8 @@ class HTTPAnchorProvider:
         )
         try:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                return json.loads(response.read().decode("utf-8"))
+                payload = json.loads(response.read().decode("utf-8"))
+                return None if payload.get("found") is False else payload
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
                 return None
