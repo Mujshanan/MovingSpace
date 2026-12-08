@@ -94,3 +94,14 @@ Use `EvidenceLedger.verify_run_closure(run_id)` to independently check the autho
 ordered execution/verifier/RunRecord/terminal sequence, identity consistency, and the
 ledger hash chain. Closure failures are reported; they are never repaired or inferred.
 See `docs/CAL_006_EXECUTION_IDENTITY_CLOSURE.md` for acceptance rules and limitations.
+
+
+## CAL-007 — artifact and manifest attestation
+
+Ledger-backed runs now require content-addressed attestations for the actual solver,
+verifier, policy and configuration files. CAL recomputes each file's SHA-256 and size
+before adapter dispatch, binds the artifact-set attestation to the VersionManifest,
+and records the exact artifact hashes in the evidence ledger and RunRecord.
+`EvidenceLedger.verify_run_closure(run_id)` checks that the attestation event precedes
+the run and matches its manifest and artifact identity. Local paths are not persisted.
+See `docs/CAL_007_ARTIFACT_ATTESTATION.md`.
