@@ -1,16 +1,11 @@
-import base64
 import json
-from urllib.error import HTTPError
-from io import BytesIO
 
 import pytest
 
 from cal import (
-    AnchorHTTPClient, AnchorRejected, AnchorStore, AnchorUnavailable,
     Ed25519Signer, EvidenceExport, EvidenceLedger, LedgerCheckpoint,
     RollbackDetected, verify_recovery_export,
 )
-from cal.anchor_service import _key_id
 
 
 def trusted(signer):
@@ -99,16 +94,6 @@ def test_anchor_store_rejects_untrusted_or_revoked_checkpoint_key(tmp_path):
                                  revoked_signing_key_ids=frozenset({signer.key_id}))
     finally:
         store.close()
-
-
-class FakeAnchorClient:
-    def __init__(self, latest):
-        self._latest = latest
-        self.pinned_provider_key_id = latest["receipt"]["key_id"]
-        self.pinned_provider_public_key = None
-
-    def latest(self):
-        return self._latest
 
 
 def test_recovery_accepts_exact_external_head_and_rejects_older_export(tmp_path):
