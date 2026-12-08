@@ -3,8 +3,10 @@ import json
 import pytest
 
 from cal import (
+    AnchorHTTPClient,
     AnchorRejected,
     AnchorStore,
+    AnchorReceipt,
     Ed25519Signer,
     EvidenceExport,
     EvidenceLedger,
@@ -336,3 +338,105 @@ def test_previous_checkpoint_must_be_a_trusted_signed_prefix(tmp_path):
             )
     finally:
         close_stores(stores)
+
+
+
+def test_quorum_threshold_must_be_strict_majority(tmp_path):
+    ledger_signer = Ed25519Signer.generate()
+    clients, stores, _ = make_clients(tmp_path, ledger_signer)
+    try:
+        with pytest.raises(ValueError, match="strict majority"):
+            MultiAnchorHTTPClient(clients, required_witnesses=1)
+        assert MultiAnchorHTTPClient(clients, required_witnesses=2).required_witnesses == 2
+        assert MultiAnchorHTTPClient(clients, required_witnesses=3).required_witnesses == 3
+    finally:
+        close_stores(stores)
+
+
+def test_provider_key_rotation_accepts_old_retained_receipt_during_overlap(tmp_path):
+    ledger_signer = Ed25519Signer.generate()
+    old_provider_signer = Ed25519Signer.generate()
+    new_provider_signer = Ed25519Signer.generate()
+    with EvidenceLedger(tmp_path / "rotation-ledger.sqlite") as ledger:
+        ledger.append(event_type="rotation.test", aggregate_id="cal-014", payload={"v": 1})
+        checkpoint = LedgerCheckpoint.create(ledger, ledger_signer)
+    old_receipt = AnchorReceipt.create(
+        checkpoint, "provider-a", old_provider_signer,
+        anchored_at="2026-12-08T18:00:00Z",
+    )
+
+    class Response:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return None
+
+        def read(self):
+            return json.dumps({
+                "checkpoint": checkpoint.to_dict(),
+                "receipt": old_receipt.to_dict(),
+            }).encode("utf-8")
+
+    client = AnchorHTTPClient(
+        "https://provider-a.example",
+        provider_id="provider-a",
+        pinned_provider_public_key=new_provider_signer.public_key_bytes,
+        additional_pinned_provider_public_keys={
+            old_provider_signer.key_id: old_provider_signer.public_key_bytes,
+        },
+        bearer_token="test-token",
+        opener=lambda *_args, **_kwargs: Response(),
+    )
+    retained = client.latest()
+    assert retained["receipt"]["key_id"] == old_provider_signer.key_id
+
+    clients, stores, _ = make_clients(tmp_path, ledger_signer)
+    try:
+        clients["provider-a"] = client
+        quorum = MultiAnchorHTTPClient(clients, required_witnesses=2)
+        assert set(quorum.trusted_provider_keys["provider-a"]) == {
+            old_provider_signer.key_id, new_provider_signer.key_id,
+        }
+    finally:
+        close_stores(stores)
+
+
+def test_provider_key_rotation_fails_closed_without_old_key_overlap(tmp_path):
+    ledger_signer = Ed25519Signer.generate()
+    old_provider_signer = Ed25519Signer.generate()
+    new_provider_signer = Ed25519Signer.generate()
+    with EvidenceLedger(tmp_path / "rotation-ledger.sqlite") as ledger:
+        ledger.append(event_type="rotation.test", aggregate_id="cal-014", payload={"v": 1})
+        checkpoint = LedgerCheckpoint.create(ledger, ledger_signer)
+    old_receipt = AnchorReceipt.create(
+        checkpoint, "provider-a", old_provider_signer,
+        anchored_at="2026-12-08T18:00:00Z",
+    )
+
+    class Response:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return None
+
+        def read(self):
+            return json.dumps({
+                "checkpoint": checkpoint.to_dict(),
+                "receipt": old_receipt.to_dict(),
+            }).encode("utf-8")
+
+    client = AnchorHTTPClient(
+        "https://provider-a.example",
+        provider_id="provider-a",
+        pinned_provider_public_key=new_provider_signer.public_key_bytes,
+        bearer_token="test-token",
+        opener=lambda *_args, **_kwargs: Response(),
+    )
+    with pytest.raises(AnchorRejected, match="latest anchor receipt failed verification"):
+        client.latest()
