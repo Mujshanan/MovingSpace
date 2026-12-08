@@ -4,18 +4,20 @@ MovingSpace is the research software home for moving-space structural sensitivit
 
 ## CAL status
 
-**Initial kernel prototype (0.1.0), on branch `feature/cal-001-core-execution`.** It establishes the first executable task/execution/verification boundary; it is not a production certification system.
+**CAL-001 core and CAL-002 lifecycle prototype (0.2.0), on branch `feature/cal-001-core-execution`.** The kernel separates task execution from independent verification. The lifecycle layer records explicit task states, attempt counts, adapter capability declarations and retry decisions.
 
 CAL runs explicitly registered operations and requires an independent verifier before a result can receive `PASS` or `FAIL`. Successful execution without verification produces `ABSTAIN`.
 
-### Authority invariants
+### Authority and lifecycle invariants
 
 - Registered handlers only; no dynamic code evaluation or implicit tool execution.
 - Execution success is not verification.
 - Missing, invalid, or failing verification yields `ABSTAIN`.
 - Execution failures are not re-labelled as engineering infeasibility.
+- Retry requires a declared idempotent adapter, an allow-listed retryable error code and remaining attempts.
+- Timeout/cancellation support is declared by adapters; this lifecycle layer does not forcibly interrupt running Python code.
 - The initial hash helper is deterministic for a supported JSON subset, but is not RFC 8785 JCS or a production signature/evidence ledger.
-- This prototype has no production identity registry, authorization system, durable event store, cryptographic signer, or engineering solver.
+- This prototype has no production identity registry, authorization system, durable event store, cryptographic signer, distributed queue, worker isolation, or engineering solver.
 
 ## MovingSpace scope
 
@@ -24,30 +26,42 @@ MovingSpace continues to host research in moving-space structural sensitivity, p
 ## CAL quick start
 
 ```python
-from cal import CALEngine, RegistryExecutor, TaskSpec, VerificationResult, Verdict
+from cal import (
+    AdapterCapabilities,
+    RetryPolicy,
+    TaskLifecycle,
+    TaskState,
+)
 
-class SumVerifier:
-    verifier_id = "example.sum-check"
-    def verify(self, task, output):
-        expected = task.inputs["a"] + task.inputs["b"]
-        return VerificationResult(
-            verdict=Verdict.PASS if output["value"] == expected else Verdict.FAIL,
-            verifier_id=self.verifier_id,
-            reason="Independent arithmetic check",
-            evidence={"expected": expected, "observed": output["value"]},
-        )
+lifecycle = TaskLifecycle("demo-1")
+lifecycle.validate()
+lifecycle.enqueue()
+lifecycle.start()
 
-engine = CALEngine(RegistryExecutor({"sum": lambda x: {"value": x["a"] + x["b"]}}))
-record = engine.run(TaskSpec("demo-1", "sum", {"a": 2, "b": 3}), SumVerifier())
-assert record.verification.verdict is Verdict.PASS
+adapter = AdapterCapabilities(
+    adapter_id="example.solver",
+    operation="solve",
+    idempotent=True,
+    retryable_error_codes=frozenset({"TEMPORARY_UNAVAILABLE"}),
+)
+retry_scheduled = lifecycle.fail(
+    "TEMPORARY_UNAVAILABLE",
+    "Temporary adapter failure",
+    adapter=adapter,
+    retry_policy=RetryPolicy(max_attempts=2),
+)
+assert retry_scheduled
+assert lifecycle.state is TaskState.QUEUED
 ```
+
+The task lifecycle is an in-memory control model. It does not itself dispatch work, enforce wall-clock deadlines, or terminate running processes.
 
 ## Development
 
 ```bash
 python -m pip install -e ".[dev]"
 python -m pytest
-ruff check .
+ruff check src/cal tests
 ```
 
-See [CAL-001 architecture](docs/CAL_001_CORE_ARCHITECTURE.md) for lifecycle, contracts, acceptance criteria and explicit non-goals. Tessera is the downstream engineering workspace and user-facing orchestration platform.
+See [CAL-001 architecture](docs/CAL_001_CORE_ARCHITECTURE.md) and [CAL-002 lifecycle](docs/CAL_002_TASK_LIFECYCLE.md) for contracts, acceptance criteria and explicit non-goals. Tessera is the downstream engineering workspace and user-facing orchestration platform.
