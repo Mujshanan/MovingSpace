@@ -22,6 +22,7 @@ from .anchor_service import (
 )
 from .anchoring import EvidenceExport
 from .ledger import EvidenceLedger
+from .contracts import canonical_json
 from .witnessing import (
     WitnessBundle,
     WitnessRejected,
@@ -264,10 +265,36 @@ def verify_multi_provider_recovery_export(
 
     if previous_checkpoint is not None:
         try:
+            previous_sequence = previous_checkpoint.get("head_sequence")
+            if (
+                isinstance(previous_sequence, bool)
+                or not isinstance(previous_sequence, int)
+                or previous_sequence < 0
+                or previous_sequence > len(document["events"])
+            ):
+                raise WitnessRejected("previous checkpoint sequence is outside the exported history")
+            # Verify the prior checkpoint as a real, signed historical prefix, not
+            # merely as caller-supplied sequence/head fields. This also replays the
+            # CAL signing-key rotation lineage up to that checkpoint.
+            prior_document = {
+                "schema_version": 1,
+                "events": document["events"][:previous_sequence],
+                "checkpoint": dict(previous_checkpoint),
+                "anchor_receipt": None,
+            }
+            prior_verification = EvidenceExport.verify(
+                canonical_json(prior_document).encode("utf-8"),
+                trusted_signing_keys,
+            )
+            if not prior_verification.valid:
+                raise WitnessRejected(
+                    "previous checkpoint is not a trusted signed prefix: "
+                    + "; ".join(prior_verification.errors)
+                )
             progression = verify_checkpoint_progression(
                 previous_checkpoint, checkpoint.to_dict(), document["events"]
             )
-        except (WitnessRejected, KeyError, TypeError) as exc:
+        except (WitnessRejected, KeyError, TypeError, ValueError) as exc:
             raise RollbackDetected(f"recovery checkpoint progression rejected: {exc}") from exc
     else:
         progression = None
