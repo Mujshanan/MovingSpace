@@ -225,15 +225,6 @@ def verify_checkpoint_progression(
     )
     if current_sequence < previous_sequence:
         raise WitnessRejected("checkpoint rollback detected: sequence moved backwards")
-    if current_sequence == previous_sequence:
-        if current_hash != previous_hash or current_head != previous_head:
-            raise WitnessRejected("same-sequence checkpoint fork detected")
-        if len(current_events) != current_sequence:
-            raise WitnessRejected("event history length does not match unchanged checkpoint")
-        return CheckpointProgression(
-            "UNCHANGED", previous_sequence, current_sequence,
-            previous_hash, current_hash, True,
-        )
     if len(current_events) != current_sequence:
         raise WitnessRejected("current event history is incomplete or has extra events")
 
@@ -257,6 +248,16 @@ def verify_checkpoint_progression(
             previous_event_hash = digest
         except (KeyError, TypeError, AttributeError) as exc:
             raise WitnessRejected(f"malformed event at sequence {expected_sequence}: {exc}") from exc
+
+    if current_sequence == previous_sequence:
+        if current_hash != previous_hash or current_head != previous_head:
+            raise WitnessRejected("same-sequence checkpoint fork detected")
+        if previous_event_hash != current_head:
+            raise WitnessRejected("event history does not match unchanged checkpoint head")
+        return CheckpointProgression(
+            "UNCHANGED", previous_sequence, current_sequence,
+            previous_hash, current_hash, True,
+        )
 
     expected_prior_head = (
         _GENESIS_HASH if previous_sequence == 0
