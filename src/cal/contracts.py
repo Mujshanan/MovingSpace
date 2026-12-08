@@ -1,12 +1,13 @@
 """Stable, dependency-free contracts for the CAL execution core."""
 from __future__ import annotations
 
+import json
+import math
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import Enum
 from hashlib import sha256
-import json
-import math
-from typing import Any, Mapping
+from typing import Any
 
 
 class ExecutionStatus(str, Enum):
@@ -43,7 +44,13 @@ def _validate_json_value(value: Any, path: str = "value") -> None:
 def canonical_json(value: Any) -> str:
     """Deterministic Python JSON encoding for prototype identity (not RFC 8785 JCS)."""
     _validate_json_value(value)
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    return json.dumps(
+        value,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    )
 
 
 def content_hash(value: Any) -> str:
