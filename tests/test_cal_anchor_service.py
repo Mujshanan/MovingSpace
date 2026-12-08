@@ -3,7 +3,7 @@ import threading
 
 import pytest
 
-from cal import Ed25519Signer, EvidenceExport, EvidenceLedger, LedgerCheckpoint
+from cal import (\n    Ed25519Signer, EvidenceExport, EvidenceLedger, LedgerCheckpoint, append_key_rotation,\n)
 from cal.anchor_service import (
     FilesystemAnchorStore, HTTPAnchorProvider, create_anchor_http_server,
     verify_anchor_receipt_v2,
@@ -196,3 +196,21 @@ def test_receipt_binds_namespace_checkpoint_and_evidence_digest(tmp_path):
         receipt, trusted(provider), ledger_id="ledger-A",
         checkpoint=checkpoint.to_dict(), evidence_sha256="0" * 64,
     )[0]
+
+
+def test_anchor_accepts_export_with_signed_cal_key_rotation(tmp_path):
+    old, new, provider = Ed25519Signer.generate(), Ed25519Signer.generate(), Ed25519Signer.generate()
+    ledger = EvidenceLedger(tmp_path / "rotated.sqlite")
+    ledger.append(event_type="before-rotation", aggregate_id="a", payload={"v": 1})
+    append_key_rotation(ledger, old, new)
+    ledger.append(event_type="after-rotation", aggregate_id="a", payload={"v": 2})
+    checkpoint = LedgerCheckpoint.create(ledger, new)
+    package = EvidenceExport.create(ledger, checkpoint)
+    ledger.close()
+    anchor = FilesystemAnchorStore(
+        tmp_path / "anchor", provider_id="test-anchor", signer=provider,
+        trusted_signing_keys=trusted(old),
+    )
+    receipt = anchor.publish("rotated-ledger", checkpoint.to_dict(), package)
+    assert receipt.head_sequence == 3
+    assert anchor.recover("rotated-ledger", checkpoint.checkpoint_hash) == package
