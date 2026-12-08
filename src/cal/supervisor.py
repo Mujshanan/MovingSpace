@@ -287,6 +287,7 @@ class SupervisedProcessRunner:
         run_id: str,
         timeout_seconds: float = 60.0,
         env: Mapping[str, str] | None = None,
+        evidence_context: Mapping[str, Any] | None = None,
     ) -> ExecutionReceipt:
         if not task_id.strip() or not run_id.strip():
             raise ValueError("task_id and run_id must not be empty")
@@ -320,7 +321,7 @@ class SupervisedProcessRunner:
             self.ledger.append(
                 event_type="cal.bundle.staged",
                 aggregate_id=task_id,
-                payload={"task_id": task_id, "run_id": run_id, **bundle.manifest},
+                payload={"task_id": task_id, "run_id": run_id, **dict(evidence_context or {}), **bundle.manifest},
             )
 
         started = time.monotonic()
@@ -340,6 +341,7 @@ class SupervisedProcessRunner:
                     aggregate_id=task_id,
                     payload={
                         "task_id": task_id, "run_id": run_id,
+                        **dict(evidence_context or {}),
                         "bundle_hash": bundle.bundle_hash,
                         "executable_sha256": executable_hash,
                         "argv_hash": argv_hash, "process_id": process.pid,
@@ -383,6 +385,7 @@ class SupervisedProcessRunner:
         )
         if self.ledger is not None:
             payload = receipt.to_payload()
+            payload.update(dict(evidence_context or {}))
             payload["bundle_verification_errors"] = list(post_errors)
             self.ledger.append(
                 event_type="cal.process.completed",
