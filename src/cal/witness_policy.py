@@ -446,15 +446,27 @@ def verify_witness_policy_transition(
     _validate_transition_link(
         old_policy, new_policy, current_checkpoint_hash=current_checkpoint_hash
     )
+    if not isinstance(transition, WitnessPolicyTransition):
+        raise WitnessPolicyRejected("transition must be a WitnessPolicyTransition")
     if isinstance(transition.schema_version, bool) or transition.schema_version != 1:
         raise WitnessPolicyRejected("unsupported policy transition schema")
     if (
-        tuple(item.get("provider_id", "") for item in transition.old_signatures)
-        != tuple(sorted(item.get("provider_id", "") for item in transition.old_signatures))
-        or tuple(item.get("provider_id", "") for item in transition.new_signatures)
-        != tuple(sorted(item.get("provider_id", "") for item in transition.new_signatures))
+        isinstance(transition.new_epoch, bool)
+        or not isinstance(transition.new_epoch, int)
+        or not _is_digest(transition.transition_hash)
     ):
-        raise WitnessPolicyRejected("transition signatures must be sorted by provider identity")
+        raise WitnessPolicyRejected("transition epoch or hash is malformed")
+    for signature_set in (transition.old_signatures, transition.new_signatures):
+        if not isinstance(signature_set, (tuple, list)) or any(
+            not isinstance(item, Mapping) for item in signature_set
+        ):
+            raise WitnessPolicyRejected("transition signature sets are malformed")
+        provider_ids = [item.get("provider_id") for item in signature_set]
+        if (
+            any(not isinstance(provider_id, str) or not provider_id.strip() for provider_id in provider_ids)
+            or provider_ids != sorted(provider_ids)
+        ):
+            raise WitnessPolicyRejected("transition signatures must be sorted by provider identity")
     expected_payload = {
         "schema_version": 1,
         "old_policy_hash": old_policy.policy_hash,
