@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cal-certified-automation-loop"
-version = "0.11.0"
+version = "0.12.0"
 description = "Deterministic, verification-first automation kernel"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -12,7 +12,7 @@ license = { text = "Proprietary / license decision pending" }
 authors = [{ name = "MovingSpace contributors" }]
 dependencies = ["cryptography>=42"]
 
-[project.optional-dependencies]
+[project.scripts]\ncal-anchor-service = "cal.anchor_service:main"\n\n[project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.6"]
 
 [tool.setuptools.packages.find]
