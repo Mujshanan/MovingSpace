@@ -440,3 +440,28 @@ def test_provider_key_rotation_fails_closed_without_old_key_overlap(tmp_path):
     )
     with pytest.raises(AnchorRejected, match="latest anchor receipt failed verification"):
         client.latest()
+
+
+def test_strict_recovery_requires_prior_checkpoint_and_bootstrap_is_explicit(tmp_path):
+    ledger_signer = Ed25519Signer.generate()
+    clients, stores, _ = make_clients(tmp_path, ledger_signer)
+    try:
+        export, _ = make_export(tmp_path / "source.sqlite", ledger_signer)
+        quorum = MultiAnchorHTTPClient(clients, required_witnesses=2)
+        quorum.publish_export(export)
+        with pytest.raises(RollbackDetected, match="requires a previously trusted checkpoint"):
+            verify_multi_provider_recovery_export(
+                export, quorum, trusted_signing_keys=trusted(ledger_signer)
+            )
+        accepted = verify_multi_provider_recovery_export(
+            export, quorum, trusted_signing_keys=trusted(ledger_signer), bootstrap=True
+        )
+        assert accepted["progression"]["status"] == "BOOTSTRAP"
+        assert accepted["progression"]["extension_verified"] is False
+        with pytest.raises(RollbackDetected, match="mutually exclusive"):
+            verify_multi_provider_recovery_export(
+                export, quorum, trusted_signing_keys=trusted(ledger_signer),
+                previous_checkpoint={}, bootstrap=True,
+            )
+    finally:
+        close_stores(stores)
