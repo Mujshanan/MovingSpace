@@ -29,6 +29,14 @@ execution receipt bound to the bundle, executable, command and captured outputs.
   cal.process.completed in order. A failure to persist the started event terminates
   the child before propagating the ledger error.
 
+## Integration boundary
+CAL-009 exposes an explicit low-level `SupervisedProcessRunner` API and optional
+ledger events. It does not silently replace the existing `CALEngine` /
+`RegistryExecutor` in-process execution path. Existing CALEngine runs retain their
+current behavior; an adapter must deliberately construct a bundle and command and
+consume the resulting receipt. Adapter-specific integration into the complete
+CALEngine verification/RunRecord lifecycle remains a follow-on task.
+
 ## Limits and non-claims
 - Read-only permission bits are not immutable storage. The staging owner or a
   privileged actor can change permissions or bytes; pre/post checks detect many but
