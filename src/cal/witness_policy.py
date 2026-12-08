@@ -139,6 +139,17 @@ def verify_policy_transition(
     require_signatures: bool = True,
 ) -> WitnessPolicy:
     policy = transition.policy
+    try:
+        WitnessPolicy.create(
+            epoch=policy.epoch, providers=policy.providers, threshold=policy.threshold,
+            predecessor_digest=policy.predecessor_digest,
+        )
+        WitnessPolicy.create(
+            epoch=previous.epoch, providers=previous.providers, threshold=previous.threshold,
+            predecessor_digest=previous.predecessor_digest,
+        )
+    except (TypeError, ValueError) as exc:
+        raise PolicyRejected(f"malformed witness policy: {exc}") from exc
     if transition.previous_digest != previous.digest:
         raise PolicyRejected("transition predecessor digest does not match trusted policy")
     if policy.epoch != previous.epoch + 1 or policy.predecessor_digest != previous.digest:
