@@ -1,9 +1,9 @@
 """Stable, dependency-free contracts for the CAL execution core."""
 from __future__ import annotations
 
+import collections.abc
 import json
 import math
-from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import Enum
 from hashlib import sha256
@@ -61,7 +61,7 @@ def content_hash(value: Any) -> str:
 class TaskSpec:
     task_id: str
     operation: str
-    inputs: Mapping[str, Any] = field(default_factory=dict)
+    inputs: collections.abc.Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not self.task_id.strip():
@@ -79,7 +79,7 @@ class TaskSpec:
 @dataclass(frozen=True, slots=True)
 class ExecutionResult:
     status: ExecutionStatus
-    output: Mapping[str, Any] | None = None
+    output: collections.abc.Mapping[str, Any] | None = None
     error_code: str | None = None
     error_message: str | None = None
 
@@ -89,7 +89,7 @@ class VerificationResult:
     verdict: Verdict
     verifier_id: str
     reason: str
-    evidence: Mapping[str, Any] = field(default_factory=dict)
+    evidence: collections.abc.Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not self.verifier_id.strip():
