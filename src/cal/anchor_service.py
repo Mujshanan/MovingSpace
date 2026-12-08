@@ -12,6 +12,7 @@ import secrets
 import sqlite3
 import tempfile
 import threading
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -491,9 +492,6 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
-
-from dataclasses import dataclass
 
 
 @dataclass(frozen=True, slots=True)
