@@ -139,7 +139,10 @@ class EvidenceLedger:
             sequence, event_type, aggregate_id, payload_copy, previous_hash, event_hash
         )
 
-    def append_run_record(self, record: Any) -> LedgerEvent:
+    def append_run_record(
+        self, record: Any, *, run_id: str | None = None,
+        manifest_hash: str | None = None,
+    ) -> LedgerEvent:
         """Persist a CAL RunRecord without mutating its source object."""
         from dataclasses import asdict
         from enum import Enum
@@ -156,9 +159,44 @@ class EvidenceLedger:
             return value
 
         payload = encode(data)
+        payload["run_id"] = run_id
+        payload["manifest_hash"] = manifest_hash
+        payload["input_hash"] = record.input_hash
         return self.append(
             event_type="cal.run_record",
             aggregate_id=record.task_id,
+            payload=payload,
+        )
+
+    def append_authorization_event(self, event: Any) -> LedgerEvent:
+        """Persist a CAL-003 authorization decision with its version/input binding."""
+        from dataclasses import asdict
+        from enum import Enum
+
+        payload = asdict(event)
+        payload = {
+            key: value.value if isinstance(value, Enum) else value
+            for key, value in payload.items()
+        }
+        return self.append(
+            event_type="cal.authorization",
+            aggregate_id=event.task_id,
+            payload=payload,
+        )
+
+    def append_override_event(self, event: Any) -> LedgerEvent:
+        """Persist a CAL-003 override without changing its original verifier verdict."""
+        from dataclasses import asdict
+        from enum import Enum
+
+        payload = asdict(event)
+        payload = {
+            key: value.value if isinstance(value, Enum) else value
+            for key, value in payload.items()
+        }
+        return self.append(
+            event_type="cal.override",
+            aggregate_id=event.task_id,
             payload=payload,
         )
 
