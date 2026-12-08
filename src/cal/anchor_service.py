@@ -258,6 +258,12 @@ class FilesystemAnchorStore:
                         raise ValueError("duplicate checkpoint has a different evidence export")
                     saved = self._read_json(anchors_dir / (checkpoint_hash + ".json"))
                     return AnchorReceiptV2.from_dict(saved["receipt"])
+                previous_package = anchors_dir / (latest["checkpoint_hash"] + ".evidence.json")
+                previous_doc = json.loads(previous_package.read_text(encoding="utf-8"))
+                previous_hashes = [event["event_hash"] for event in previous_doc["events"]]
+                incoming_hashes = [event["event_hash"] for event in document["events"]]
+                if incoming_hashes[:len(previous_hashes)] != previous_hashes:
+                    raise ValueError("history fork rejected: new export does not extend anchored history")
             receipt = AnchorReceiptV2.create(
                 provider_id=self.provider_id, ledger_id=ledger_id, checkpoint=checkpoint,
                 evidence_sha256=evidence_digest, signer=self.signer,
