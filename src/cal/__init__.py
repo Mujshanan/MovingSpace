@@ -8,7 +8,7 @@ from .contracts import (
     VerificationResult,
     content_hash,
 )
-from .engine import CALEngine, RegistryExecutor, Verifier
+from .engine import CALEngine, IncompleteRun, RegistryExecutor, Verifier
 from .governance import (
     AuthorizationDenied,
     AuthorizationEvent,
@@ -40,6 +40,7 @@ __all__ = [
     "ExecutionResult",
     "ExecutionStatus",
     "EvidenceLedger",
+    "IncompleteRun",
     "InvalidTransition",
     "LedgerEvent",
     "LedgerVerification",
@@ -61,4 +62,4 @@ __all__ = [
     "content_hash",
 ]
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
