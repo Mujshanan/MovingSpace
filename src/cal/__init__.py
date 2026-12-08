@@ -1,74 +1,33 @@
 """CAL: Certified Automation Loop — verification, lifecycle, and governance kernel."""
 from .attestation import ArtifactAttestation, ArtifactDigest, ArtifactVerification
 from .contracts import (
-    ExecutionResult,
-    ExecutionStatus,
-    RunRecord,
-    TaskSpec,
-    Verdict,
-    VerificationResult,
-    content_hash,
+    ExecutionResult, ExecutionStatus, RunRecord, TaskSpec, Verdict,
+    VerificationResult, content_hash,
 )
 from .engine import CALEngine, IncompleteRun, RegistryExecutor, Verifier
 from .governance import (
-    AuthorizationDenied,
-    AuthorizationEvent,
-    AuthorizationGrant,
-    AuthorizationService,
-    OverrideAction,
-    OverrideController,
-    OverrideEvent,
-    OverrideOutcome,
-    VersionManifest,
+    AuthorizationDenied, AuthorizationEvent, AuthorizationGrant, AuthorizationService,
+    OverrideAction, OverrideController, OverrideEvent, OverrideOutcome, VersionManifest,
 )
 from .ledger import EvidenceLedger, LedgerEvent, LedgerVerification, RunClosureVerification
 from .runtime import RuntimeAttestation, RuntimeFileMeasurement, RuntimeVerification
+from .supervisor import (
+    BundleFile, ExecutionBundle, ExecutionReceipt, StagedBundle, SupervisedProcessRunner,
+)
 from .lifecycle import (
-    AdapterCapabilities,
-    InvalidTransition,
-    LifecycleEvent,
-    RetryPolicy,
-    TaskLifecycle,
-    TaskState,
+    AdapterCapabilities, InvalidTransition, LifecycleEvent, RetryPolicy, TaskLifecycle, TaskState,
 )
 
 __all__ = [
-    "AdapterCapabilities",
-    "ArtifactAttestation",
-    "ArtifactDigest",
-    "ArtifactVerification",
-    "AuthorizationDenied",
-    "AuthorizationEvent",
-    "AuthorizationGrant",
-    "AuthorizationService",
-    "CALEngine",
-    "ExecutionResult",
-    "ExecutionStatus",
-    "EvidenceLedger",
-    "IncompleteRun",
-    "InvalidTransition",
-    "LedgerEvent",
-    "LedgerVerification",
-    "LifecycleEvent",
-    "OverrideAction",
-    "OverrideController",
-    "OverrideEvent",
-    "OverrideOutcome",
-    "RegistryExecutor",
-    "RetryPolicy",
-    "RuntimeAttestation",
-    "RuntimeFileMeasurement",
-    "RuntimeVerification",
-    "RunClosureVerification",
-    "RunRecord",
-    "TaskLifecycle",
-    "TaskSpec",
-    "TaskState",
-    "Verdict",
-    "VerificationResult",
-    "VersionManifest",
-    "Verifier",
-    "content_hash",
+    "AdapterCapabilities", "ArtifactAttestation", "ArtifactDigest", "ArtifactVerification",
+    "AuthorizationDenied", "AuthorizationEvent", "AuthorizationGrant", "AuthorizationService",
+    "BundleFile", "CALEngine", "ExecutionBundle", "ExecutionReceipt", "ExecutionResult",
+    "ExecutionStatus", "EvidenceLedger", "IncompleteRun", "InvalidTransition", "LedgerEvent",
+    "LedgerVerification", "LifecycleEvent", "OverrideAction", "OverrideController",
+    "OverrideEvent", "OverrideOutcome", "RegistryExecutor", "RetryPolicy", "RunClosureVerification",
+    "RunRecord", "RuntimeAttestation", "RuntimeFileMeasurement", "RuntimeVerification",
+    "StagedBundle", "SupervisedProcessRunner", "TaskLifecycle", "TaskSpec", "TaskState",
+    "Verdict", "VerificationResult", "VersionManifest", "Verifier", "content_hash",
 ]
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"
