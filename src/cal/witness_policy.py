@@ -120,13 +120,6 @@ def create_policy_transition(
         if provider in policy.providers and signer.key_id == policy.providers[provider]
     }
     transition = PolicyTransition(previous.digest, policy, old, new)
-    verify_policy_transition(
-        transition,
-        previous=previous,
-        trusted_old_keys={p: {k: b""} for p, k in previous.providers.items()},
-        trusted_new_keys={p: {k: b""} for p, k in policy.providers.items()},
-        require_signatures=False,
-    )
     return transition
 
 
