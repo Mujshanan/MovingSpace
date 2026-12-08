@@ -82,3 +82,15 @@ prevents dispatch, while a later failure leaves a detectable incomplete attempt.
 This is a local SQLite evidence trail, not a distributed transaction with external
 solver side effects or a WORM/signature-backed audit system. See
 `docs/CAL_005_EXECUTION_EVIDENCE_INTEGRATION.md` for the protocol and limitations.
+
+
+## CAL-006 — execution identity and evidence closure
+
+Ledger-backed CALEngine runs now require an affirmative CAL-003 authorization event
+bound exactly to the task, operation, input hash and version manifest. The authorization
+event is persisted before dispatch and its hash is included in every run event.
+
+Use `EvidenceLedger.verify_run_closure(run_id)` to independently check the authorization,
+ordered execution/verifier/RunRecord/terminal sequence, identity consistency, and the
+ledger hash chain. Closure failures are reported; they are never repaired or inferred.
+See `docs/CAL_006_EXECUTION_IDENTITY_CLOSURE.md` for acceptance rules and limitations.
