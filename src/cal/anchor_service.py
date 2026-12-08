@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import argparse
 import base64
+import ipaddress
 import json
+import os
 import secrets
 import sqlite3
 import tempfile
@@ -139,10 +141,7 @@ class AnchorStore:
         trusted_signing_keys: Mapping[str, bytes],
         revoked_signing_key_ids: frozenset[str] = frozenset(),
     ) -> AnchorReceipt:
-        provider_keys = {anchor_client.pinned_provider_key_id: anchor_client.pinned_provider_public_key}
-    verification = EvidenceExport.verify(
-        raw_export, trusted_signing_keys, trusted_provider_keys=provider_keys
-    )
+        verification = EvidenceExport.verify(raw_export, trusted_signing_keys)
         if not verification.valid:
             raise AnchorRejected("evidence export failed verification: " +
                                  "; ".join(verification.errors))
