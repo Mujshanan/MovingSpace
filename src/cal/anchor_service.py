@@ -401,7 +401,7 @@ def serve_anchor_store(
         address = ipaddress.ip_address(host)
     except ValueError as exc:
         raise ValueError("bind using an explicit loopback/private IP address") from exc
-    if not (address.is_loopback or address.is_private):
+    if address.is_unspecified or not (address.is_loopback or address.is_private):
         raise ValueError("bind to loopback/private interface behind a TLS-terminating proxy")
     server = ThreadingHTTPServer(
         (host, port),
