@@ -5,6 +5,7 @@ SQLite here is durable service state, not WORM storage.
 """
 from __future__ import annotations
 
+import argparse
 import base64
 import json
 import secrets
@@ -135,7 +136,10 @@ class AnchorStore:
         trusted_signing_keys: Mapping[str, bytes],
         revoked_signing_key_ids: frozenset[str] = frozenset(),
     ) -> AnchorReceipt:
-        verification = EvidenceExport.verify(raw_export, trusted_signing_keys)
+        provider_keys = {anchor_client.pinned_provider_key_id: anchor_client.pinned_provider_public_key}
+    verification = EvidenceExport.verify(
+        raw_export, trusted_signing_keys, trusted_provider_keys=provider_keys
+    )
         if not verification.valid:
             raise AnchorRejected("evidence export failed verification: " +
                                  "; ".join(verification.errors))
@@ -156,6 +160,15 @@ class AnchorStore:
         with self._lock:
             self._db.execute("BEGIN IMMEDIATE")
             try:
+                prior_receipt = self._db.execute(
+                    "SELECT receipt_json, checkpoint_json FROM anchor_records WHERE checkpoint_hash = ?",
+                    (checkpoint.checkpoint_hash,),
+                ).fetchone()
+                if prior_receipt is not None:
+                    if prior_receipt["checkpoint_json"] != canonical_json(checkpoint.to_dict()):
+                        raise AnchorRejected("checkpoint hash collision or inconsistent stored checkpoint")
+                    self._db.execute("COMMIT")
+                    return _receipt_from_dict(json.loads(prior_receipt["receipt_json"]))
                 latest = self._db.execute(
                     "SELECT * FROM anchor_records ORDER BY head_sequence DESC LIMIT 1"
                 ).fetchone()
@@ -430,3 +443,49 @@ def verify_recovery_export(
         raise AnchorRejected("retained external receipt is invalid: " + "; ".join(errors))
     return {"verification": verification, "checkpoint": checkpoint.to_dict(),
             "receipt": latest["receipt"]}
+
+
+def main() -> None:
+    """Run the reference service behind a TLS-terminating reverse proxy."""
+    parser = argparse.ArgumentParser(description="Run a CAL independent evidence-anchor service")
+    parser.add_argument("--database", required=True, help="separate durable SQLite database path")
+    parser.add_argument("--provider-id", required=True)
+    parser.add_argument("--signing-seed-file", required=True, help="32-byte raw or base64 Ed25519 seed")
+    parser.add_argument("--trusted-keys-file", required=True, help="JSON map: key-id to base64 public key")
+    parser.add_argument("--bearer-token-file", required=True)
+    parser.add_argument("--revoked-keys-file", help="optional JSON array of revoked signer key IDs")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8765)
+    args = parser.parse_args()
+
+    seed_content = Path(args.signing_seed_file).read_bytes().strip()
+    if len(seed_content) != 32:
+        try:
+            seed_content = base64.b64decode(seed_content, validate=True)
+        except ValueError as exc:
+            raise SystemExit("signing seed file must contain 32 raw bytes or base64") from exc
+    if len(seed_content) != 32:
+        raise SystemExit("decoded Ed25519 signing seed must be exactly 32 bytes")
+    token = Path(args.bearer_token_file).read_text(encoding="utf-8").strip()
+    if not token:
+        raise SystemExit("bearer token file is empty")
+    encoded_keys = json.loads(Path(args.trusted_keys_file).read_text(encoding="utf-8"))
+    trusted_keys = {key_id: base64.b64decode(value, validate=True)
+                    for key_id, value in encoded_keys.items()}
+    revoked = (frozenset(json.loads(Path(args.revoked_keys_file).read_text(encoding="utf-8")))
+               if args.revoked_keys_file else frozenset())
+    signer = Ed25519Signer.from_private_bytes(seed_content)
+    store = AnchorStore(args.database, provider_id=args.provider_id, signer=signer)
+    server = serve_anchor_store(
+        store, host=args.host, port=args.port, trusted_signing_keys=trusted_keys,
+        bearer_token=token, revoked_signing_key_ids=revoked,
+    )
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
+        store.close()
+
+
+if __name__ == "__main__":
+    main()
