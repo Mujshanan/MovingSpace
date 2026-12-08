@@ -89,10 +89,12 @@ def _validate_checkpoint_shape(checkpoint: Mapping[str, Any]) -> tuple[int, str,
         head_hash = checkpoint["head_hash"]
         checkpoint_hash = checkpoint["checkpoint_hash"]
         if (
-            isinstance(sequence, bool)
+            checkpoint.get("schema_version") != 1
+            or isinstance(sequence, bool)
             or not isinstance(sequence, int)
             or sequence < 0
             or isinstance(event_count, bool)
+            or not isinstance(event_count, int)
             or event_count != sequence
         ):
             raise ValueError("checkpoint sequence/event count is invalid")
@@ -169,6 +171,8 @@ def verify_witness_bundle(
     accepted: list[str] = []
     seen: set[str] = set()
     for receipt in bundle.receipts:
+        if not isinstance(receipt, Mapping):
+            raise WitnessRejected("every witness receipt must be a mapping")
         provider_id = receipt.get("provider_id")
         if not isinstance(provider_id, str) or not provider_id.strip():
             raise WitnessRejected("receipt has no valid provider identity")
