@@ -91,6 +91,7 @@ def test_new_checkpoint_must_extend_previous_event_history(tmp_path):
 
 def test_newer_checkpoint_must_preserve_all_anchored_events(tmp_path):
     cal_signer, provider = Ed25519Signer.generate(), Ed25519Signer.generate()
+    history = build_history(tmp_path / "source.sqlite", cal_signer, 2)
     anchor = store(tmp_path / "anchor", cal_signer, provider)
     anchor.publish("ledger-A", history[0][0].to_dict(), history[0][1])
     # A validly signed but unrelated sequence-2 export is rejected as a fork.
