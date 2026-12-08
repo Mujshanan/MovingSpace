@@ -43,11 +43,16 @@ class RuntimeAttestation:
     @staticmethod
     def _file_measurement(role: str, target: Any) -> RuntimeFileMeasurement:
         function = target
-        if not inspect.isfunction(function) and not inspect.ismethod(function):
-            function = getattr(target, "__call__", None)
-        if function is None:
-            raise ValueError(f"{role} runtime target has no inspectable callable")
-        module_name = getattr(function, "__module__", None)
+        if inspect.isclass(function):
+            module_name = getattr(function, "__module__", None)
+            code = None
+        else:
+            if not inspect.isfunction(function) and not inspect.ismethod(function):
+                function = getattr(target, "__call__", None)
+            if function is None:
+                raise ValueError(f"{role} runtime target has no inspectable callable")
+            module_name = getattr(function, "__module__", None)
+            code = getattr(function, "__code__", None)
         module = sys.modules.get(module_name) if module_name else None
         source_path = getattr(module, "__file__", None) or inspect.getsourcefile(function)
         if not source_path:
@@ -56,7 +61,6 @@ class RuntimeAttestation:
         if path.is_symlink() or not path.is_file():
             raise ValueError(f"{role} runtime source must be a regular file")
         raw = path.read_bytes()
-        code = getattr(function, "__code__", None)
         code_hash = (
             hashlib.sha256(marshal.dumps(code)).hexdigest()
             if code is not None else None
@@ -83,7 +87,7 @@ class RuntimeAttestation:
         if handler is None:
             raise ValueError(f"no registered handler for operation '{operation}'")
         runtime_files = [
-            cls._file_measurement("executor", executor),
+            cls._file_measurement("executor", type(executor)),
             cls._file_measurement("handler", handler),
         ]
         if verifier is not None:
