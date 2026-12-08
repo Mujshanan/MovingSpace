@@ -158,3 +158,20 @@ Its SQLite store is not WORM and the release does not claim trusted timestamps, 
 transparency-log or production HA guarantees.
 
 See [CAL-012 deployment and recovery](docs/CAL_012_INDEPENDENT_ANCHOR_RECOVERY.md).
+
+
+## CAL-013 — multi-provider checkpoint witnessing
+
+CAL-013 adds canonical portable witness bundles that require a configurable threshold
+of distinct provider identities and independently pinned Ed25519 keys. It rejects
+duplicate provider receipts, reused provider keys, untrusted or invalid receipts, and
+receipts that do not bind the same checkpoint. A separate progression verifier checks
+that a newer checkpoint extends the previously witnessed head through the complete,
+recomputed event history.
+
+Provider-receipt verification is offline; CAL checkpoint signature and full evidence
+verification remain separate obligations. Distinct provider IDs and keys do not prove
+independent ownership or failure domains, and this is not a consensus or Byzantine
+fault-tolerant protocol.
+
+See [CAL-013 witness specification](docs/CAL_013_MULTI_PROVIDER_WITNESSING.md).
