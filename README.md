@@ -117,3 +117,17 @@ and code-object digest when supplied. CAL remeasures these immediately before
 dispatch and aborts if the measured identity changes. Local paths are excluded from
 durable evidence. This is an in-process measurement, not a hardware or OS root of trust.
 See `docs/CAL_008_MEASURED_RUNTIME_IDENTITY.md`.
+
+
+### CAL-009 / CAL-010 supervised execution
+
+CAL-009 adds content-addressed, best-effort read-only staging and supervised child-process
+receipts. CAL-010 integrates this as an explicit opt-in CALEngine mode, binding the staged
+bundle to the CAL-007 artifact attestation and carrying process evidence through run
+closure. See [CAL-009](docs/CAL_009_SUPERVISED_EXECUTION.md) and
+[CAL-010](docs/CAL_010_ATTESTATION_BOUND_SUPERVISED_EXECUTION.md).
+
+The supervised mode requires an explicit command vector and staged entrypoint role.
+Child stdout must decode to a JSON object; process failure, output truncation, malformed
+output or post-run bundle mutation fails closed and results in ABSTAIN. This is process
+separation, not a hardened sandbox or immutable-storage guarantee.
