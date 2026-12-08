@@ -160,7 +160,7 @@ class ExecutionBundle:
             for directory in sorted(directories, key=lambda p: len(p.parts), reverse=True):
                 directory.chmod(0o555)
             temporary.chmod(0o555)
-            staged = StagedBundle(bundle_hash, temporary, entries)
+            staged = StagedBundle(bundle_hash, temporary, entries, binding_hash)
             errors = staged.verify()
             if errors:
                 raise ValueError("newly staged bundle failed verification: " + "; ".join(errors))
@@ -168,14 +168,14 @@ class ExecutionBundle:
                 os.replace(temporary, destination)
             except OSError:
                 if destination.exists():
-                    existing = StagedBundle(bundle_hash, destination, entries)
+                    existing = StagedBundle(bundle_hash, destination, entries, binding_hash)
                     errors = existing.verify()
                     if errors:
                         raise ValueError("concurrent staged bundle failed verification: " + "; ".join(errors))
                     shutil.rmtree(temporary, ignore_errors=True)
                     return existing
                 raise
-            return StagedBundle(bundle_hash, destination, entries)
+            return StagedBundle(bundle_hash, destination, entries, binding_hash)
         except Exception:
             try:
                 temporary.chmod(0o755)
