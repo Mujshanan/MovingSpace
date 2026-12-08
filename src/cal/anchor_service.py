@@ -276,7 +276,7 @@ class FilesystemAnchorStore:
                 "head_sequence": checkpoint["head_sequence"], "head_hash": checkpoint["head_hash"],
                 "evidence_sha256": evidence_digest, "receipt": receipt.to_dict(),
             }
-            _atomic_write(latest_path, canonical_json(latest).encode("utf-8"))
+            _atomic_write(ledger_dir / "latest.json", canonical_json(latest).encode("utf-8"))
             return receipt
 
     def latest(self, ledger_id: str) -> dict[str, Any] | None:
