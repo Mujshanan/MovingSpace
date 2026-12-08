@@ -53,8 +53,11 @@ class MultiAnchorHTTPClient:
             or not isinstance(required_witnesses, int)
             or required_witnesses < 1
             or required_witnesses > len(providers)
+            or required_witnesses <= len(providers) // 2
         ):
-            raise ValueError("required_witnesses must be between one and provider count")
+            raise ValueError(
+                "required_witnesses must be a strict majority of the configured provider set"
+            )
         seen_keys: set[str] = set()
         normalized: dict[str, AnchorHTTPClient] = {}
         for provider_id, client in providers.items():
@@ -69,15 +72,26 @@ class MultiAnchorHTTPClient:
                     raise TypeError("provider clients must implement the pinned anchor client contract")
             if client.provider_id != provider_id:
                 raise ValueError("provider mapping key must match the client's provider_id")
-            key_id = client.pinned_provider_key_id
-            if key_id in seen_keys:
-                raise ValueError("one provider signing key cannot represent multiple providers")
-            seen_keys.add(key_id)
+            keyring = getattr(
+                client,
+                "pinned_provider_public_keys",
+                {client.pinned_provider_key_id: client.pinned_provider_public_key},
+            )
+            if not isinstance(keyring, Mapping) or not keyring:
+                raise ValueError("each provider must have at least one trusted signing-key pin")
+            for key_id, public_key in keyring.items():
+                if key_id in seen_keys:
+                    raise ValueError("one provider signing key cannot represent multiple providers")
+                seen_keys.add(key_id)
             normalized[provider_id] = client
         self.providers = dict(sorted(normalized.items()))
         self.required_witnesses = required_witnesses
         self.trusted_provider_keys = {
-            provider_id: {client.pinned_provider_key_id: client.pinned_provider_public_key}
+            provider_id: dict(getattr(
+                client,
+                "pinned_provider_public_keys",
+                {client.pinned_provider_key_id: client.pinned_provider_public_key},
+            ))
             for provider_id, client in self.providers.items()
         }
         self.expected_provider_ids = tuple(self.providers)
