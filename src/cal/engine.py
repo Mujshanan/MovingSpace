@@ -129,18 +129,18 @@ class CALEngine:
             auth_unsigned = {key: value for key, value in auth_payload.items() if key != "event_hash"}
             if content_hash(auth_unsigned) != authorization_event.event_hash:
                 raise ValueError("authorization event hash is invalid")
-            self._ledger.append_artifact_attestation(
-                task_id=task.task_id,
-                attestation=artifact_attestation,
-            )
-            self._ledger.append_authorization_event(authorization_event)
-            authorization_hash = authorization_event.event_hash
             runtime_attestation = RuntimeAttestation.capture(
                 artifact_attestation_hash=artifact_attestation_hash,
                 executor=self._executor,
                 operation=task.operation,
                 verifier=verifier,
             )
+            self._ledger.append_artifact_attestation(
+                task_id=task.task_id,
+                attestation=artifact_attestation,
+            )
+            self._ledger.append_authorization_event(authorization_event)
+            authorization_hash = authorization_event.event_hash
             self._ledger.append_runtime_attestation(
                 task_id=task.task_id,
                 runtime_attestation=runtime_attestation,
