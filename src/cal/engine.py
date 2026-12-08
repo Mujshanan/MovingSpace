@@ -4,6 +4,7 @@ from __future__ import annotations
 import collections.abc
 import json
 import uuid
+from pathlib import Path
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -14,6 +15,7 @@ from .contracts import (
 )
 from .ledger import EvidenceLedger
 from .runtime import RuntimeAttestation
+from .supervisor import ExecutionBundle, SupervisedProcessRunner
 
 
 Handler = collections.abc.Callable[
@@ -75,16 +77,22 @@ class CALEngine:
     """
 
     def __init__(
-        self, executor: RegistryExecutor, ledger: EvidenceLedger | None = None
+        self, executor: RegistryExecutor, ledger: EvidenceLedger | None = None,
+        *, supervised_runner: SupervisedProcessRunner | None = None,
     ):
         self._executor = executor
         self._ledger = ledger
+        self._supervised_runner = supervised_runner
 
     def run(
         self, task: TaskSpec, verifier: Verifier | None, *,
         version_manifest: Any | None = None,
         authorization_event: Any | None = None,
         artifact_attestation: ArtifactAttestation | None = None,
+        supervised_command: tuple[str, ...] | list[str] | None = None,
+        supervised_bundle_root: str | Path | None = None,
+        supervised_entrypoint: str = "solver",
+        supervised_timeout_seconds: float = 60.0,
     ) -> RunRecord:
         run_id = str(uuid.uuid4())
         manifest_hash = (
@@ -135,6 +143,36 @@ class CALEngine:
                 operation=task.operation,
                 verifier=verifier,
             )
+        supervised_bundle = None
+        process_receipt = None
+        process_receipt_hash = None
+        entrypoint_sha256 = None
+        if supervised_command is not None:
+            if self._ledger is None or artifact_attestation is None or version_manifest is None:
+                raise ValueError("supervised execution requires ledger-backed artifact-attested execution")
+            if supervised_bundle_root is None:
+                raise ValueError("supervised execution requires an explicit bundle staging root")
+            if not isinstance(supervised_entrypoint, str) or not supervised_entrypoint:
+                raise ValueError("supervised_entrypoint must be a non-empty artifact role")
+            if supervised_entrypoint not in {item.role for item in artifact_attestation.artifacts}:
+                raise ValueError("supervised entrypoint must name an attested artifact role")
+            command = tuple(supervised_command)
+            if not command or supervised_entrypoint not in command[1:]:
+                raise ValueError("supervised command must explicitly reference the staged entrypoint role")
+            source_check = artifact_attestation.verify(version_manifest)
+            if not source_check.valid:
+                raise ValueError("artifact attestation rejected before staging: " + "; ".join(source_check.errors))
+            bundle_files = {item.role: Path(item.path).read_bytes() for item in artifact_attestation.artifacts}
+            supervised_bundle = ExecutionBundle.stage(
+                bundle_files, supervised_bundle_root,
+                binding_hash=artifact_attestation_hash,
+            )
+            bundle_errors = supervised_bundle.verify()
+            source_recheck = artifact_attestation.verify(version_manifest)
+            if bundle_errors or not source_recheck.valid:
+                raise ValueError("supervised bundle admission failed: " + "; ".join((*bundle_errors, *source_recheck.errors)))
+            entrypoint_file = next(item for item in supervised_bundle.files if item.path == supervised_entrypoint)
+            entrypoint_sha256 = entrypoint_file.sha256
             self._ledger.append_artifact_attestation(
                 task_id=task.task_id,
                 attestation=artifact_attestation,
@@ -160,6 +198,9 @@ class CALEngine:
             "runtime_file_hashes": (
                 runtime_attestation.file_hashes if runtime_attestation is not None else {}
             ),
+            "supervised_bundle_hash": supervised_bundle.bundle_hash if supervised_bundle is not None else None,
+            "supervised_entrypoint": supervised_entrypoint if supervised_bundle is not None else None,
+            "supervised_entrypoint_sha256": entrypoint_sha256,
         }
         if self._ledger is not None:
             self._ledger.append(
@@ -207,7 +248,49 @@ class CALEngine:
                     + "; ".join(runtime_check.errors)
                 )
 
-        execution = self._executor.execute(task)
+        if supervised_bundle is not None:
+            runner = self._supervised_runner or SupervisedProcessRunner(ledger=self._ledger)
+            if runner.ledger is not self._ledger:
+                raise ValueError("supervised runner must write to the CALEngine evidence ledger")
+            evidence_context = {
+                key: value for key, value in binding.items()
+                if key not in {"run_id", "task_id"}
+            }
+            process_receipt = runner.run(
+                supervised_bundle, supervised_command,
+                task_id=task.task_id, run_id=run_id,
+                timeout_seconds=supervised_timeout_seconds,
+                evidence_context=evidence_context,
+            )
+            process_receipt_hash = content_hash(process_receipt.to_payload())
+            if process_receipt.status != "SUCCEEDED" or not process_receipt.bundle_verified_after:
+                execution = ExecutionResult(
+                    status=ExecutionStatus.FAILED,
+                    error_code="SUPERVISED_PROCESS_FAILED",
+                    error_message=f"supervised process status={process_receipt.status}; bundle_verified_after={process_receipt.bundle_verified_after}",
+                )
+            elif process_receipt.stdout_truncated:
+                execution = ExecutionResult(
+                    status=ExecutionStatus.FAILED,
+                    error_code="SUPERVISED_OUTPUT_TRUNCATED",
+                    error_message="supervised process output exceeded the retained output limit",
+                )
+            else:
+                try:
+                    decoded = json.loads(process_receipt.stdout)
+                    if not isinstance(decoded, dict):
+                        raise TypeError("supervised JSON output must be an object")
+                    content_hash(decoded)
+                    detached = json.loads(json.dumps(decoded, allow_nan=False))
+                    execution = ExecutionResult(status=ExecutionStatus.SUCCEEDED, output=detached)
+                except (ValueError, TypeError, json.JSONDecodeError) as exc:
+                    execution = ExecutionResult(
+                        status=ExecutionStatus.FAILED,
+                        error_code="SUPERVISED_OUTPUT_INVALID",
+                        error_message=f"{type(exc).__name__}: {exc}",
+                    )
+        else:
+            execution = self._executor.execute(task)
         if self._ledger is not None:
             self._ledger.append(
                 event_type="cal.execution.completed",
@@ -220,6 +303,7 @@ class CALEngine:
                         content_hash(dict(execution.output))
                         if execution.output is not None else None
                     ),
+                    "supervised_process_receipt_hash": process_receipt_hash,
                 },
             )
 
@@ -278,6 +362,9 @@ class CALEngine:
                 artifact_hashes=artifact_hashes,
                 runtime_bundle_hash=binding["runtime_bundle_hash"],
                 runtime_file_hashes=binding["runtime_file_hashes"],
+                supervised_process_receipt_hash=process_receipt_hash,
+                supervised_bundle_hash=binding["supervised_bundle_hash"],
+                supervised_entrypoint_sha256=entrypoint_sha256,
             )
             self._ledger.append(
                 event_type="cal.run.completed",
