@@ -39,7 +39,14 @@ anchors = MultiAnchorHTTPClient(providers, required_witnesses=2)
 
 The mapping key must match the provider's configured identity. One provider signing
 key cannot be counted under multiple identities. Trust pins and bearer credentials
-must be provisioned out of band; this library does not distribute or rotate them.
+must be provisioned out of band. For provider signing-key rotation, provision the
+new key as the primary pin and retain the previous key in
+`additional_pinned_provider_public_keys` during the overlap period. This allows
+clients to verify the provider's currently retained historical receipt and newly
+signed receipts during transition. Remove the old pin only after the provider has
+advanced its retained latest checkpoint to a receipt signed by the new key and all
+recovery clients have adopted the new trust set. The library does not automate,
+authenticate, or distribute trust-root changes.
 
 ## Publication
 
