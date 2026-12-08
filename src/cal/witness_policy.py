@@ -132,6 +132,8 @@ def verify_policy_transition(
     require_signatures: bool = True,
 ) -> WitnessPolicy:
     policy = transition.policy
+    if policy.schema_version != 1 or previous.schema_version != 1:
+        raise PolicyRejected("unsupported witness policy schema version")
     try:
         WitnessPolicy.create(
             epoch=policy.epoch, providers=policy.providers, threshold=policy.threshold,
