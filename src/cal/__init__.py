@@ -20,6 +20,7 @@ from .governance import (
     OverrideOutcome,
     VersionManifest,
 )
+from .ledger import EvidenceLedger, LedgerEvent, LedgerVerification
 from .lifecycle import (
     AdapterCapabilities,
     InvalidTransition,
@@ -37,9 +38,9 @@ __all__ = [
     "AuthorizationService",
     "CALEngine",
     "ExecutionResult",
-    "ExecutionStatus",
+    "ExecutionStatus",\n    "EvidenceLedger",
     "InvalidTransition",
-    "LifecycleEvent",
+    "LedgerEvent",\n    "LedgerVerification",\n    "LifecycleEvent",
     "OverrideAction",
     "OverrideController",
     "OverrideEvent",
@@ -57,4 +58,4 @@ __all__ = [
     "content_hash",
 ]
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
