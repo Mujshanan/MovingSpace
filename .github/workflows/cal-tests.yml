@@ -2,13 +2,14 @@ name: CAL Python tests
 
 on:
   push:
-    branches: ["feature/cal-001-core-execution", "feature/cal-003-authorization-overrides", "feature/cal-004-durable-evidence-ledger", "feature/cal-005-execution-evidence-integration", "feature/cal-006-execution-identity-closure", "feature/cal-007-artifact-attestation", "feature/cal-008-measured-runtime-identity", "feature/cal-009-immutable-execution-bundles", "feature/cal-010-attestation-bound-supervised-execution", "feature/cal-011-signed-evidence-checkpoints"]
+    branches: ["feature/cal-001-core-execution", "feature/cal-003-authorization-overrides", "feature/cal-004-durable-evidence-ledger", "feature/cal-005-execution-evidence-integration", "feature/cal-006-execution-identity-closure", "feature/cal-007-artifact-attestation", "feature/cal-008-measured-runtime-identity", "feature/cal-009-immutable-execution-bundles", "feature/cal-010-attestation-bound-supervised-execution", "feature/cal-011-signed-evidence-checkpoints", "feature/cal-012-independent-anchor-service"]
     paths:
       - "src/cal/**"
       - "tests/**"
       - "pyproject.toml"
       - "docs/CAL_009_SUPERVISED_EXECUTION.md"
       - "docs/CAL_011_SIGNED_EVIDENCE_CHECKPOINTS.md"
+      - "docs/CAL_012_INDEPENDENT_ANCHOR_SERVICE.md"
       - ".github/workflows/cal-tests.yml"
   pull_request:
     paths:
