@@ -1,0 +1,121 @@
+from cal import (
+    CALEngine, EvidenceLedger, ExecutionStatus, RegistryExecutor, TaskSpec,
+    Verdict, VerificationResult, VersionManifest,
+)
+
+
+class PassingVerifier:
+    verifier_id = "test.verifier"
+
+    def verify(self, task, output):
+        return VerificationResult(
+            verdict=Verdict.PASS, verifier_id=self.verifier_id,
+            reason="test proof", evidence={"output": output},
+        )
+
+
+class RaisingVerifier:
+    verifier_id = "raising.verifier"
+
+    def verify(self, task, output):
+        raise RuntimeError("verifier unavailable")
+
+
+def manifest():
+    return VersionManifest("c1", "t1", "m1", "s1", "p1", "v1")
+
+
+def test_engine_without_ledger_preserves_existing_behavior():
+    engine = CALEngine(RegistryExecutor({"solve": lambda inputs: {"y": inputs["x"] + 1}}))
+    record = engine.run(TaskSpec("t-1", "solve", {"x": 2}), PassingVerifier())
+    assert record.execution.status is ExecutionStatus.SUCCEEDED
+    assert record.verification.verdict is Verdict.PASS
+
+
+def test_success_persists_bound_start_execution_verification_and_terminal(tmp_path):
+    path = tmp_path / "evidence.sqlite"
+    with EvidenceLedger(path) as ledger:
+        engine = CALEngine(
+            RegistryExecutor({"solve": lambda inputs: {"y": inputs["x"] + 1}}), ledger
+        )
+        record = engine.run(
+            TaskSpec("t-1", "solve", {"x": 2}), PassingVerifier(),
+            version_manifest=manifest(),
+        )
+        events = ledger.replay(aggregate_id="t-1")
+        assert [e.event_type for e in events] == [
+            "cal.run.started", "cal.execution.completed",
+            "cal.verification.completed", "cal.run_record", "cal.run.completed",
+        ]
+        assert all(e.payload["input_hash"] == record.input_hash for e in events)
+        assert all(e.payload["manifest_hash"] == manifest().manifest_hash for e in events)
+        assert ledger.verify().valid
+        assert engine.incomplete_runs() == ()
+
+
+def test_execution_failure_is_recorded_and_verification_abstains(tmp_path):
+    with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
+        engine = CALEngine(RegistryExecutor({}), ledger)
+        record = engine.run(TaskSpec("t-2", "missing"), PassingVerifier())
+        assert record.verification.verdict is Verdict.ABSTAIN
+        assert [e.event_type for e in ledger.replay()] == [
+            "cal.run.started", "cal.execution.completed",
+            "cal.verification.completed", "cal.run_record", "cal.run.completed",
+        ]
+
+
+def test_verifier_exception_is_persisted_as_abstain(tmp_path):
+    with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
+        engine = CALEngine(RegistryExecutor({"solve": lambda _: {"ok": True}}), ledger)
+        record = engine.run(TaskSpec("t-3", "solve"), RaisingVerifier())
+        assert record.verification.verdict is Verdict.ABSTAIN
+        assert ledger.replay()[-1].event_type == "cal.run.completed"
+
+
+def test_start_append_failure_prevents_dispatch(tmp_path, monkeypatch):
+    called = []
+    with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
+        def fail(**kwargs):
+            raise OSError("disk unavailable")
+        monkeypatch.setattr(ledger, "append", fail)
+        engine = CALEngine(RegistryExecutor({"solve": lambda _: called.append(True) or {}}), ledger)
+        import pytest
+        with pytest.raises(OSError):
+            engine.run(TaskSpec("t-4", "solve"), None)
+    assert called == []
+
+
+def test_terminal_append_failure_leaves_detectable_incomplete_run(tmp_path, monkeypatch):
+    with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
+        original = ledger.append
+        def fail_terminal(**kwargs):
+            if kwargs["event_type"] == "cal.run.completed":
+                raise OSError("disk unavailable")
+            return original(**kwargs)
+        monkeypatch.setattr(ledger, "append", fail_terminal)
+        engine = CALEngine(RegistryExecutor({"solve": lambda _: {"ok": True}}), ledger)
+        import pytest
+        with pytest.raises(OSError):
+            engine.run(TaskSpec("t-5", "solve"), PassingVerifier())
+        monkeypatch.setattr(ledger, "append", original)
+        assert len(engine.incomplete_runs()) == 1
+        assert engine.incomplete_runs()[0].task_id == "t-5"
+
+
+def test_incomplete_run_survives_restart_and_is_not_relabelled_solver_failure(tmp_path, monkeypatch):
+    path = tmp_path / "evidence.sqlite"
+    with EvidenceLedger(path) as ledger:
+        original = ledger.append
+        def fail_after_start(**kwargs):
+            if kwargs["event_type"] == "cal.execution.completed":
+                raise OSError("write interrupted")
+            return original(**kwargs)
+        monkeypatch.setattr(ledger, "append", fail_after_start)
+        engine = CALEngine(RegistryExecutor({"solve": lambda _: {"ok": True}}), ledger)
+        import pytest
+        with pytest.raises(OSError):
+            engine.run(TaskSpec("t-6", "solve"), None)
+    with EvidenceLedger(path) as reopened:
+        recovered = CALEngine(RegistryExecutor({}), reopened).incomplete_runs()
+        assert len(recovered) == 1
+        assert recovered[0].task_id == "t-6"
