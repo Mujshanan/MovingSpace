@@ -96,8 +96,9 @@ def test_execution_failure_is_recorded_and_verification_abstains(tmp_path):
                             artifact_attestation=artifact_attestation(tmp_path))
         assert record.verification.verdict is Verdict.ABSTAIN
         assert [e.event_type for e in ledger.replay()] == [
-            "cal.authorization", "cal.run.started", "cal.execution.completed",
-            "cal.verification.completed", "cal.run_record", "cal.run.completed",
+            "cal.artifact.attested", "cal.authorization", "cal.run.started",
+            "cal.execution.completed", "cal.verification.completed", "cal.run_record",
+            "cal.run.completed",
         ]
 
 
@@ -126,7 +127,8 @@ def test_start_append_failure_prevents_dispatch(tmp_path, monkeypatch):
         import pytest
         with pytest.raises(OSError):
             engine.run(task, None, version_manifest=manifest(),
-                       authorization_event=authorization(task))
+                       authorization_event=authorization(task),
+                       artifact_attestation=artifact_attestation(tmp_path))
     assert called == []
 
 
@@ -143,7 +145,8 @@ def test_terminal_append_failure_leaves_detectable_incomplete_run(tmp_path, monk
         with pytest.raises(OSError):
             task = TaskSpec("t-5", "solve")
             engine.run(task, PassingVerifier(), version_manifest=manifest(),
-                       authorization_event=authorization(task))
+                       authorization_event=authorization(task),
+                       artifact_attestation=artifact_attestation(tmp_path))
         monkeypatch.setattr(ledger, "append", original)
         assert len(engine.incomplete_runs()) == 1
         assert engine.incomplete_runs()[0].task_id == "t-5"
@@ -163,7 +166,8 @@ def test_incomplete_run_survives_restart_and_is_not_relabelled_solver_failure(tm
         with pytest.raises(OSError):
             task = TaskSpec("t-6", "solve")
             engine.run(task, None, version_manifest=manifest(),
-                       authorization_event=authorization(task))
+                       authorization_event=authorization(task),
+                       artifact_attestation=artifact_attestation(tmp_path))
     with EvidenceLedger(path) as reopened:
         recovered = CALEngine(RegistryExecutor({}), reopened).incomplete_runs()
         assert len(recovered) == 1
