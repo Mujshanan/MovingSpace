@@ -1,17 +1,18 @@
 """Small deterministic CAL orchestration kernel; adapters remain explicit."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 import json
-from typing import Any, Callable, Mapping, Protocol
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Any, Protocol
 
 from .contracts import (
     ExecutionResult,
     ExecutionStatus,
     RunRecord,
     TaskSpec,
-    VerificationResult,
     Verdict,
+    VerificationResult,
     content_hash,
 )
 
@@ -46,7 +47,7 @@ class RegistryExecutor:
             content_hash(dict(output))
             detached = json.loads(json.dumps(dict(output), allow_nan=False))
             return ExecutionResult(status=ExecutionStatus.SUCCEEDED, output=detached)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - isolate arbitrary registered adapter failures
             return ExecutionResult(
                 status=ExecutionStatus.FAILED,
                 error_code="OPERATION_FAILED",
@@ -86,7 +87,7 @@ class CALEngine:
                 verification = verifier.verify(task, output)
                 if not isinstance(verification, VerificationResult):
                     raise TypeError("verifier must return VerificationResult")
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - verifier boundary must fail closed
                 verification = VerificationResult(
                     verdict=Verdict.ABSTAIN,
                     verifier_id=getattr(verifier, "verifier_id", "unknown.verifier"),
