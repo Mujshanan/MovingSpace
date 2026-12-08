@@ -222,12 +222,13 @@ class AnchorHTTPClient:
         opener: Any = urlopen,
     ):
         parsed = urlparse(base_url)
-        if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
-            raise ValueError("anchor URL must be an HTTPS origin without embedded credentials")
+        if (parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password
+                or parsed.path not in ("", "/") or parsed.query or parsed.fragment):
+            raise ValueError("anchor URL must be a clean HTTPS origin without embedded credentials")
         if len(pinned_provider_public_key) != 32:
             raise ValueError("pinned provider public key must be 32 bytes")
-        if not provider_id.strip() or not bearer_token:
-            raise ValueError("provider_id and bearer_token are required")
+        if not provider_id.strip() or not bearer_token or "\r" in bearer_token or "\n" in bearer_token:
+            raise ValueError("provider_id and a single-line bearer token are required")
         if timeout <= 0:
             raise ValueError("timeout must be positive")
         self.base_url = base_url.rstrip("/")
@@ -293,6 +294,10 @@ class AnchorHTTPClient:
         return {"checkpoint": checkpoint.to_dict(), "receipt": receipt.to_dict()}
 
     def get(self, checkpoint_hash: str) -> dict[str, Any] | None:
+        if len(checkpoint_hash) != 64 or any(
+            character not in "0123456789abcdef" for character in checkpoint_hash
+        ):
+            raise ValueError("checkpoint_hash must be a lowercase SHA-256 digest")
         response = self._request("/v1/checkpoints/" + checkpoint_hash)
         if response is None:
             return None
