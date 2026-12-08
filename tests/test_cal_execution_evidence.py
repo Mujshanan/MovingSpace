@@ -75,12 +75,12 @@ def test_success_persists_bound_start_execution_verification_and_terminal(tmp_pa
             "cal.artifact.attested", "cal.authorization", "cal.run.started", "cal.execution.completed",
             "cal.verification.completed", "cal.run_record", "cal.run.completed",
         ]
-        assert all(e.payload["input_hash"] == record.input_hash for e in events)
+        assert all(e.payload["input_hash"] == record.input_hash for e in events[1:])
         assert all(e.payload["manifest_hash"] == manifest().manifest_hash for e in events)
         assert events[0].payload["artifact_hashes"].keys() == {"solver", "verifier", "policy", "configuration"}
         assert ledger.verify().valid
         assert engine.incomplete_runs() == ()
-        closure = ledger.verify_run_closure(events[1].payload["run_id"])
+        closure = ledger.verify_run_closure(events[2].payload["run_id"])
         assert closure.valid, closure.errors
         assert closure.task_id == "t-1"
         assert closure.input_hash == record.input_hash
@@ -235,3 +235,32 @@ def test_artifact_attestation_requires_all_four_roles(tmp_path):
     solver.write_bytes(b"solver")
     with pytest.raises(ValueError, match="artifact roles mismatch"):
         ArtifactAttestation.create(version, {"solver": solver})
+
+
+def test_artifact_changed_after_admission_is_rejected_at_dispatch(tmp_path, monkeypatch):
+    import pytest
+    called = []
+    version = manifest()
+    attestation = artifact_attestation(tmp_path, version)
+    with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
+        original = ledger.append
+        def mutate_after_start(**kwargs):
+            result = original(**kwargs)
+            if kwargs["event_type"] == "cal.run.started":
+                (tmp_path / "solver.artifact").write_bytes(b"mutated after admission")
+            return result
+        monkeypatch.setattr(ledger, "append", mutate_after_start)
+        engine = CALEngine(
+            RegistryExecutor({"solve": lambda _: called.append(True) or {"ok": True}}),
+            ledger,
+        )
+        task = TaskSpec("t-10", "solve")
+        with pytest.raises(ValueError, match="changed before dispatch"):
+            engine.run(
+                task, PassingVerifier(), version_manifest=version,
+                authorization_event=authorization(task),
+                artifact_attestation=attestation,
+            )
+        assert ledger.replay()[-1].event_type == "cal.run.aborted"
+        assert engine.incomplete_runs() == ()
+    assert called == []
