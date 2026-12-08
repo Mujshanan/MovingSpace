@@ -356,6 +356,7 @@ class EvidenceExport:
                 if checkpoint.get("head_sequence") != sequence or checkpoint.get("head_hash") != previous:
                     errors.append("signed checkpoint does not match exported event chain")
                 active_keys = dict(trusted_public_keys)
+                current_key_id = next(iter(active_keys)) if len(active_keys) == 1 else None
                 for event in events:
                     if event.get("event_type") != "cal.signing_key.rotation":
                         continue
@@ -372,15 +373,20 @@ class EvidenceExport:
                             raise ValueError("rotation effective sequence does not match ledger position")
                         if old is None or _key_id(old) != unsigned["old_key_id"]:
                             raise ValueError("rotation signer is not trusted")
+                        if current_key_id is None or unsigned["old_key_id"] != current_key_id:
+                            raise ValueError("rotation does not extend the single trusted signing-key lineage")
                         if _key_id(new_public) != unsigned["new_key_id"]:
                             raise ValueError("new key fingerprint mismatch")
                         if not _verify_signature(unsigned, rotation["signature"], old):
                             raise ValueError("rotation signature is invalid")
                         active_keys[unsigned["new_key_id"]] = new_public
+                        current_key_id = unsigned["new_key_id"]
                     except (KeyError, TypeError, ValueError) as exc:
                         errors.append(f"invalid key rotation event: {exc}")
                 valid, checkpoint_errors = verify_checkpoint(checkpoint, active_keys)
                 errors.extend(checkpoint_errors)
+                if current_key_id is not None and checkpoint.get("key_id") != current_key_id:
+                    errors.append("checkpoint is not signed by the current rotated key")
             receipt = doc.get("anchor_receipt")
             if receipt is not None:
                 if trusted_provider_keys is None:
@@ -388,7 +394,7 @@ class EvidenceExport:
                 elif isinstance(checkpoint, dict):
                     valid, receipt_errors = verify_anchor_receipt(receipt, checkpoint, trusted_provider_keys)
                     errors.extend(receipt_errors)
-        except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError) as exc:
+        except (UnicodeDecodeError, json.JSONDecodeError, TypeError, ValueError, AttributeError) as exc:
             errors.append(f"malformed evidence export: {exc}")
             events = []
             sequence = 0
