@@ -153,6 +153,8 @@ class EvidenceLedger:
     def append_run_record(
         self, record: Any, *, run_id: str | None = None,
         manifest_hash: str | None = None,
+        operation: str | None = None,
+        authorization_event_hash: str | None = None,
     ) -> LedgerEvent:
         """Persist a CAL RunRecord without mutating its source object."""
         from dataclasses import asdict
@@ -173,6 +175,8 @@ class EvidenceLedger:
         payload["run_id"] = run_id
         payload["manifest_hash"] = manifest_hash
         payload["input_hash"] = record.input_hash
+        payload["operation"] = operation
+        payload["authorization_event_hash"] = authorization_event_hash
         return self.append(
             event_type="cal.run_record",
             aggregate_id=record.task_id,
