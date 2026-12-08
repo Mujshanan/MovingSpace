@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import base64
 import json
-import os
 import secrets
 import sqlite3
 import threading
@@ -242,6 +241,8 @@ class AnchorHTTPClient:
                     raise ValueError("anchor response must be a JSON object")
                 return decoded
         except HTTPError as exc:
+            if exc.code == 404:
+                return None
             detail = exc.read(2048).decode("utf-8", errors="replace")
             raise AnchorRejected(f"anchor service returned HTTP {exc.code}: {detail}") from exc
         except (URLError, TimeoutError, OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
@@ -325,12 +326,12 @@ def make_anchor_handler(
                 return
             if self.path == "/v1/latest":
                 result = store.latest()
-                self._send(200, result or {"error": "no checkpoints"})
+                self._send(200 if result else 404, result or {"error": "no checkpoints"})
                 return
             prefix = "/v1/checkpoints/"
             if self.path.startswith(prefix):
                 result = store.get(self.path[len(prefix):])
-                self._send(200, result or {"error": "not found"})
+                self._send(200 if result else 404, result or {"error": "not found"})
                 return
             self._send(404, {"error": "not found"})
 
