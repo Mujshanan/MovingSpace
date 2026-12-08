@@ -17,6 +17,7 @@ Failure ends in `FAILED`, unless the adapter explicitly declares idempotency and
 - `RetryPolicy.max_attempts` counts total attempts, not retries after the first attempt.
 - A retry requires all of: an idempotent adapter declaration, an allow-listed error code, and remaining attempts.
 - Unknown, permanent, or unlisted failures are not retried.
+- Each lifecycle is bound to one operation key; failure and timeout reports from adapters for another operation are rejected.
 - Adapter declarations are metadata, not proof that an adapter is actually idempotent. Integrations must substantiate these declarations and test them against their side effects.
 
 ## Timeouts and cancellation
