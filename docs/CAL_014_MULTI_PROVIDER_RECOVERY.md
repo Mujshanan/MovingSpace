@@ -79,6 +79,14 @@ publication. The client cannot independently prove that a provider's database ha
 not been privilegedly rewritten or restored from an old backup. Independent backup,
 monitoring, access control, and administrative separation are deployment obligations.
 
+The strict-majority rule guarantees quorum intersection only while the exact configured
+provider membership and threshold remain unchanged. Changing provider membership or
+the threshold is a trust-policy reconfiguration: old and new configurations can have
+disjoint majorities. CAL-014 does not encode a policy epoch or authenticate a transition
+between configurations. Until a later reconfiguration protocol exists, every such
+change requires separately authenticated operator approval and an auditable migration
+plan; do not treat a new configuration's majority as proof that it intersects the old one.
+
 ## Recovery
 
 ```python
@@ -129,6 +137,9 @@ single-provider receipt to avoid treating it as a quorum.
 
 - Provider IDs and different public keys do not prove distinct owners, administrators,
   networks, storage systems, or failure domains.
+- Quorum intersection is guaranteed only within one fixed provider-set/threshold
+  configuration. Cross-configuration continuity and policy-epoch authentication are
+  not implemented.
 - The protocol is client-side quorum verification, not distributed consensus,
   Byzantine fault tolerance, quorum storage, or guaranteed availability.
 - Provider SQLite triggers are not WORM. A privileged actor can rewrite the database;
