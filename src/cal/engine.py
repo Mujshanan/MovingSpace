@@ -1,0 +1,236 @@
+"""Verification-first CAL execution with optional durable evidence integration."""
+from __future__ import annotations
+
+import collections.abc
+import json
+import uuid
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+from .contracts import (
+    ExecutionResult, ExecutionStatus, RunRecord, TaskSpec, Verdict,
+    VerificationResult, content_hash,
+)
+from .ledger import EvidenceLedger
+
+
+Handler = collections.abc.Callable[
+    [collections.abc.Mapping[str, Any]], collections.abc.Mapping[str, Any]
+]
+
+
+class Verifier(Protocol):
+    verifier_id: str
+
+    def verify(
+        self, task: TaskSpec, output: collections.abc.Mapping[str, Any]
+    ) -> VerificationResult: ...
+
+
+@dataclass(slots=True)
+class RegistryExecutor:
+    """Executes only explicitly registered operations; never evaluates user code."""
+    handlers: dict[str, Handler]
+
+    def execute(self, task: TaskSpec) -> ExecutionResult:
+        handler = self.handlers.get(task.operation)
+        if handler is None:
+            return ExecutionResult(
+                status=ExecutionStatus.FAILED,
+                error_code="OPERATION_NOT_REGISTERED",
+                error_message=f"No handler registered for operation '{task.operation}'",
+            )
+        try:
+            output = handler(task.inputs)
+            if not isinstance(output, collections.abc.Mapping):
+                raise TypeError("operation handler must return a mapping")
+            content_hash(dict(output))
+            detached = json.loads(json.dumps(dict(output), allow_nan=False))
+            return ExecutionResult(status=ExecutionStatus.SUCCEEDED, output=detached)
+        except Exception as exc:  # noqa: BLE001 - isolate registered adapter failures
+            return ExecutionResult(
+                status=ExecutionStatus.FAILED,
+                error_code="OPERATION_FAILED",
+                error_message=f"{type(exc).__name__}: {exc}",
+            )
+
+
+@dataclass(frozen=True, slots=True)
+class IncompleteRun:
+    run_id: str
+    task_id: str
+    input_hash: str
+    manifest_hash: str | None
+    started_sequence: int
+
+
+class CALEngine:
+    """Run CAL tasks; when configured, commit a start marker before invoking adapters.
+
+    A ledger write failure is surfaced to the caller. In particular, failure to append
+    the start marker prevents dispatch; failure after dispatch leaves a detectable open
+    attempt rather than falsely claiming durable completion.
+    """
+
+    def __init__(
+        self, executor: RegistryExecutor, ledger: EvidenceLedger | None = None
+    ):
+        self._executor = executor
+        self._ledger = ledger
+
+    def run(
+        self, task: TaskSpec, verifier: Verifier | None, *,
+        version_manifest: Any | None = None,
+        authorization_event: Any | None = None,
+    ) -> RunRecord:
+        run_id = str(uuid.uuid4())
+        manifest_hash = (
+            getattr(version_manifest, "manifest_hash", None)
+            if version_manifest is not None else None
+        )
+        authorization_hash = None
+        if self._ledger is not None:
+            if version_manifest is None or not manifest_hash:
+                raise ValueError("ledger-backed runs require an exact version_manifest")
+            if authorization_event is None:
+                raise ValueError("ledger-backed runs require a successful authorization_event")
+            if not authorization_event.authorized:
+                raise PermissionError("authorization event is denied")
+            expected_auth = {
+                "task_id": task.task_id,
+                "operation": task.operation,
+                "input_hash": task.input_hash,
+                "manifest_hash": manifest_hash,
+            }
+            for field, expected in expected_auth.items():
+                if getattr(authorization_event, field, None) != expected:
+                    raise ValueError(f"authorization event {field} does not match run")
+            auth_payload = {
+                field: getattr(authorization_event, field)
+                for field in (
+                    "sequence", "task_id", "operation", "input_hash",
+                    "manifest_hash", "principal_id", "action", "scope",
+                    "authorized", "reason", "previous_event_hash", "event_hash",
+                )
+            }
+            auth_unsigned = {key: value for key, value in auth_payload.items() if key != "event_hash"}
+            if content_hash(auth_unsigned) != authorization_event.event_hash:
+                raise ValueError("authorization event hash is invalid")
+            self._ledger.append_authorization_event(authorization_event)
+            authorization_hash = authorization_event.event_hash
+        binding = {
+            "run_id": run_id,
+            "task_id": task.task_id,
+            "operation": task.operation,
+            "input_hash": task.input_hash,
+            "manifest_hash": manifest_hash,
+            "authorization_event_hash": authorization_hash,
+        }
+        if self._ledger is not None:
+            self._ledger.append(
+                event_type="cal.run.started",
+                aggregate_id=task.task_id,
+                payload=binding,
+            )
+
+        execution = self._executor.execute(task)
+        if self._ledger is not None:
+            self._ledger.append(
+                event_type="cal.execution.completed",
+                aggregate_id=task.task_id,
+                payload={
+                    **binding,
+                    "status": execution.status.value,
+                    "error_code": execution.error_code,
+                    "output_hash": (
+                        content_hash(dict(execution.output))
+                        if execution.output is not None else None
+                    ),
+                },
+            )
+
+        if execution.status is not ExecutionStatus.SUCCEEDED:
+            verification = VerificationResult(
+                verdict=Verdict.ABSTAIN,
+                verifier_id="cal.kernel",
+                reason="Execution did not succeed; no verification was attempted.",
+                evidence={
+                    "execution_status": execution.status.value,
+                    "error_code": execution.error_code or "UNKNOWN",
+                },
+            )
+            output_hash = None
+        else:
+            output = execution.output or {}
+            output_hash = content_hash(dict(output))
+            if verifier is None:
+                verification = VerificationResult(
+                    verdict=Verdict.ABSTAIN,
+                    verifier_id="cal.kernel",
+                    reason="No independent verifier was supplied; execution success is not verification.",
+                    evidence={"output_hash": output_hash},
+                )
+            else:
+                try:
+                    verification = verifier.verify(task, output)
+                    if not isinstance(verification, VerificationResult):
+                        raise TypeError("verifier must return VerificationResult")
+                except Exception as exc:  # noqa: BLE001 - verifier boundary fails closed
+                    verification = VerificationResult(
+                        verdict=Verdict.ABSTAIN,
+                        verifier_id=getattr(verifier, "verifier_id", "unknown.verifier"),
+                        reason=f"Verifier error: {type(exc).__name__}: {exc}",
+                        evidence={"output_hash": output_hash},
+                    )
+
+        record = RunRecord(task.task_id, task.input_hash, execution, verification, output_hash)
+        if self._ledger is not None:
+            self._ledger.append(
+                event_type="cal.verification.completed",
+                aggregate_id=task.task_id,
+                payload={
+                    **binding,
+                    "verdict": verification.verdict.value,
+                    "verifier_id": verification.verifier_id,
+                    "reason": verification.reason,
+                    "evidence": dict(verification.evidence),
+                },
+            )
+            self._ledger.append_run_record(
+                record, run_id=run_id, manifest_hash=manifest_hash,
+                operation=task.operation,
+                authorization_event_hash=authorization_hash,
+            )
+            self._ledger.append(
+                event_type="cal.run.completed",
+                aggregate_id=task.task_id,
+                payload={**binding, "verdict": verification.verdict.value},
+            )
+        return record
+
+    def incomplete_runs(self) -> tuple[IncompleteRun, ...]:
+        """Find started runs lacking a terminal completion event."""
+        if self._ledger is None:
+            return ()
+        started: dict[str, tuple[dict[str, Any], int]] = {}
+        completed: set[str] = set()
+        for event in self._ledger.replay():
+            payload = dict(event.payload)
+            run_id = payload.get("run_id")
+            if not isinstance(run_id, str):
+                continue
+            if event.event_type == "cal.run.started":
+                started[run_id] = (payload, event.sequence)
+            elif event.event_type == "cal.run.completed":
+                completed.add(run_id)
+        return tuple(
+            IncompleteRun(
+                run_id=run_id,
+                task_id=payload["task_id"],
+                input_hash=payload["input_hash"],
+                manifest_hash=payload.get("manifest_hash"),
+                started_sequence=sequence,
+            )
+            for run_id, (payload, sequence) in started.items()
+            if run_id not in completed
+        )
