@@ -9,7 +9,7 @@ from .contracts import (
     content_hash,
 )
 from .engine import CALEngine, RegistryExecutor, Verifier
-from .lifecycle import (
+from .governance import (\n    AuthorizationDenied,\n    AuthorizationEvent,\n    AuthorizationGrant,\n    AuthorizationService,\n    OverrideAction,\n    OverrideController,\n    OverrideEvent,\n    OverrideOutcome,\n    VersionManifest,\n)\nfrom .lifecycle import (
     AdapterCapabilities,
     InvalidTransition,
     LifecycleEvent,
@@ -19,22 +19,22 @@ from .lifecycle import (
 )
 
 __all__ = [
-    "AdapterCapabilities",
+    "AdapterCapabilities",\n    "AuthorizationDenied",\n    "AuthorizationEvent",\n    "AuthorizationGrant",\n    "AuthorizationService",
     "CALEngine",
     "ExecutionResult",
     "ExecutionStatus",
     "InvalidTransition",
     "LifecycleEvent",
-    "RegistryExecutor",
+    "OverrideAction",\n    "OverrideController",\n    "OverrideEvent",\n    "OverrideOutcome",\n    "RegistryExecutor",
     "RetryPolicy",
     "RunRecord",
     "TaskLifecycle",
     "TaskSpec",
     "TaskState",
     "Verdict",
-    "VerificationResult",
+    "VerificationResult",\n    "VersionManifest",
     "Verifier",
     "content_hash",
 ]
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
