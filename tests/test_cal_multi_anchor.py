@@ -305,3 +305,34 @@ def test_multi_provider_client_rejects_duplicate_signing_key_and_invalid_thresho
             )
     finally:
         close_stores(stores)
+
+
+def test_previous_checkpoint_must_be_a_trusted_signed_prefix(tmp_path):
+    ledger_signer = Ed25519Signer.generate()
+    attacker_signer = Ed25519Signer.generate()
+    clients, stores, _ = make_clients(tmp_path, ledger_signer)
+    try:
+        with EvidenceLedger(tmp_path / "source.sqlite") as ledger:
+            ledger.append(event_type="one", aggregate_id="x", payload={"v": 1})
+            previous = LedgerCheckpoint.create(ledger, ledger_signer)
+            attacker_previous = LedgerCheckpoint.create(ledger, attacker_signer)
+            ledger.append(event_type="two", aggregate_id="x", payload={"v": 2})
+            export, _ = make_export_from_ledger(ledger, ledger_signer)
+        quorum = MultiAnchorHTTPClient(clients, required_witnesses=2)
+        quorum.publish_export(export)
+
+        tampered = previous.to_dict()
+        tampered["checkpoint_hash"] = "f" * 64
+        with pytest.raises(RollbackDetected, match="not a trusted signed prefix"):
+            verify_multi_provider_recovery_export(
+                export, quorum, trusted_signing_keys=trusted(ledger_signer),
+                previous_checkpoint=tampered,
+            )
+
+        with pytest.raises(RollbackDetected, match="not a trusted signed prefix"):
+            verify_multi_provider_recovery_export(
+                export, quorum, trusted_signing_keys=trusted(ledger_signer),
+                previous_checkpoint=attacker_previous.to_dict(),
+            )
+    finally:
+        close_stores(stores)
