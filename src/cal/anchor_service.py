@@ -378,7 +378,7 @@ def make_anchor_handler(
                 self._send(409, {"error": str(exc)})
             except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
                 self._send(400, {"error": str(exc)})
-            except Exception:
+            except sqlite3.Error:
                 self._send(500, {"error": "internal anchor service error"})
 
         def log_message(self, format: str, *args: Any) -> None:
