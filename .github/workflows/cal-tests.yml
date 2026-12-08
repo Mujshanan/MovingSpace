@@ -7,7 +7,8 @@ on:
       - "src/cal/**"
       - "tests/**"
       - "pyproject.toml"
-      - "docs/CAL_009_SUPERVISED_EXECUTION.md"\n      - "docs/CAL_011_SIGNED_EVIDENCE_CHECKPOINTS.md"
+      - "docs/CAL_009_SUPERVISED_EXECUTION.md"
+      - "docs/CAL_011_SIGNED_EVIDENCE_CHECKPOINTS.md"
       - ".github/workflows/cal-tests.yml"
   pull_request:
     paths:
