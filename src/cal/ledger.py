@@ -157,6 +157,8 @@ class EvidenceLedger:
         authorization_event_hash: str | None = None,
         artifact_attestation_hash: str | None = None,
         artifact_hashes: Mapping[str, str] | None = None,
+        runtime_bundle_hash: str | None = None,
+        runtime_file_hashes: Mapping[str, str] | None = None,
     ) -> LedgerEvent:
         """Persist a CAL RunRecord without mutating its source object."""
         from dataclasses import asdict
@@ -181,6 +183,8 @@ class EvidenceLedger:
         payload["authorization_event_hash"] = authorization_event_hash
         payload["artifact_attestation_hash"] = artifact_attestation_hash
         payload["artifact_hashes"] = dict(artifact_hashes or {})
+        payload["runtime_bundle_hash"] = runtime_bundle_hash
+        payload["runtime_file_hashes"] = dict(runtime_file_hashes or {})
         return self.append(
             event_type="cal.run_record",
             aggregate_id=record.task_id,
@@ -204,6 +208,30 @@ class EvidenceLedger:
         }
         return self.append(
             event_type="cal.artifact.attested",
+            aggregate_id=task_id,
+            payload=payload,
+        )
+
+    def append_runtime_attestation(
+        self, *, task_id: str, runtime_attestation: Any
+    ) -> LedgerEvent:
+        """Persist measured runtime facts and source digests, excluding local paths."""
+        payload = {
+            "artifact_attestation_hash": runtime_attestation.artifact_attestation_hash,
+            "runtime_facts": dict(runtime_attestation.runtime_facts),
+            "bundle_hash": runtime_attestation.bundle_hash,
+            "files": [
+                {
+                    "role": item.role,
+                    "sha256": item.sha256,
+                    "code_sha256": item.code_sha256,
+                }
+                for item in runtime_attestation.files
+            ],
+            "file_hashes": runtime_attestation.file_hashes,
+        }
+        return self.append(
+            event_type="cal.runtime.measured",
             aggregate_id=task_id,
             payload=payload,
         )
@@ -378,6 +406,34 @@ class EvidenceLedger:
             }) != artifact_attestation_hash:
                 errors.append("artifact attestation content hash is invalid")
 
+        runtime_bundle_hash = binding.get("runtime_bundle_hash")
+        runtime_file_hashes = binding.get("runtime_file_hashes")
+        runtime_events = [
+            event for event in self.replay()
+            if event.event_type == "cal.runtime.measured"
+            and event.aggregate_id == task_id
+            and event.payload.get("bundle_hash") == runtime_bundle_hash
+        ]
+        if not runtime_bundle_hash or len(runtime_events) != 1:
+            errors.append("exactly one matching measured runtime event is required")
+        else:
+            runtime_event = runtime_events[0]
+            runtime_payload = dict(runtime_event.payload)
+            if runtime_event.sequence >= (start.sequence if start else 0):
+                errors.append("measured runtime event must precede run start")
+            if runtime_payload.get("artifact_attestation_hash") != artifact_attestation_hash:
+                errors.append("measured runtime is bound to a different artifact attestation")
+            if runtime_payload.get("file_hashes") != runtime_file_hashes:
+                errors.append("measured runtime file hashes do not match run identity")
+            files_payload = runtime_payload.get("files", [])
+            expected_runtime_hash = content_hash({
+                "artifact_attestation_hash": artifact_attestation_hash,
+                "runtime_facts": runtime_payload.get("runtime_facts"),
+                "files": files_payload,
+            })
+            if expected_runtime_hash != runtime_bundle_hash:
+                errors.append("measured runtime bundle hash is invalid")
+
         authorization_hash = binding.get("authorization_event_hash")
         authorization_events = [
             event for event in self.replay()
@@ -411,6 +467,7 @@ class EvidenceLedger:
                     "run_id", "task_id", "operation", "input_hash",
                     "manifest_hash", "authorization_event_hash",
                     "artifact_attestation_hash", "artifact_hashes",
+                    "runtime_bundle_hash", "runtime_file_hashes",
                 ):
                     if event.payload.get(field) != binding.get(field):
                         errors.append(f"{event.event_type} has inconsistent {field}")
@@ -426,6 +483,8 @@ class EvidenceLedger:
                     or record.get("manifest_hash") != manifest_hash
                     or record.get("artifact_attestation_hash") != artifact_attestation_hash
                     or record.get("artifact_hashes") != artifact_hashes
+                    or record.get("runtime_bundle_hash") != binding.get("runtime_bundle_hash")
+                    or record.get("runtime_file_hashes") != binding.get("runtime_file_hashes")
                 ):
                     errors.append("RunRecord identity does not match run-start identity")
                 record_execution = dict(record.get("execution") or {})
