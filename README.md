@@ -131,3 +131,17 @@ The supervised mode requires an explicit command vector and staged entrypoint ro
 Child stdout must decode to a JSON object; process failure, output truncation, malformed
 output or post-run bundle mutation fails closed and results in ABSTAIN. This is process
 separation, not a hardened sandbox or immutable-storage guarantee.
+
+
+## CAL-011 — signed evidence checkpoints and portable verification
+
+CAL can create Ed25519-signed checkpoints over the complete evidence-ledger head,
+export the ordered event history as canonical JSON, and verify that package offline
+against externally pinned public keys. Signed key-rotation events establish a verifiable
+single-root signing-key lineage. An external AnchorProvider adapter must return a
+provider-signed receipt that is checked against a separately pinned provider key.
+Private keys are never stored in the ledger or export.
+
+This release provides the external-anchor interface and receipt verification contract;
+it does not ship a production remote anchor service or trusted timestamp. See
+[CAL-011](docs/CAL_011_SIGNED_EVIDENCE_CHECKPOINTS.md).
