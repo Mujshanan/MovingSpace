@@ -47,9 +47,6 @@ class RunClosureVerification:
     errors: tuple[str, ...]
 
 
-class EvidenceLedger:
-    """Transactional SQLite event ledger with ordered replay and chain verification."""
-
 @dataclass(frozen=True, slots=True)
 class ProcessClosureVerification:
     valid: bool
@@ -58,6 +55,9 @@ class ProcessClosureVerification:
     event_count: int
     errors: tuple[str, ...]
 
+
+class EvidenceLedger:
+    """Transactional SQLite event ledger with ordered replay and chain verification."""
 
     def __init__(self, path: str | Path, *, timeout: float = 5.0):
         self.path = str(path)
@@ -516,6 +516,79 @@ class ProcessClosureVerification:
             manifest_hash=manifest_hash,
             event_count=len(run_events),
             errors=tuple(errors),
+        )
+
+    def verify_supervised_execution(self, run_id: str) -> ProcessClosureVerification:
+        """Verify the staged-bundle, process-start and process-completion evidence chain."""
+        if not run_id.strip():
+            raise ValueError("run_id must not be empty")
+        errors: list[str] = []
+        integrity = self.verify()
+        if not integrity.valid:
+            errors.extend(f"ledger integrity: {error}" for error in integrity.errors)
+        events = [
+            event for event in self.replay()
+            if event.payload.get("run_id") == run_id
+            and event.event_type in {
+                "cal.bundle.staged", "cal.process.started", "cal.process.completed"
+            }
+        ]
+        expected = ["cal.bundle.staged", "cal.process.started", "cal.process.completed"]
+        actual = [event.event_type for event in events]
+        if actual != expected:
+            errors.append(f"process evidence sequence mismatch: expected {expected}, found {actual}")
+        task_id = events[0].payload.get("task_id") if events else None
+        staged = dict(events[0].payload) if len(events) > 0 else {}
+        started = dict(events[1].payload) if len(events) > 1 else {}
+        completed = dict(events[2].payload) if len(events) > 2 else {}
+        if not task_id:
+            errors.append("process evidence is missing task identity")
+        for event in events:
+            if event.aggregate_id != task_id or event.payload.get("task_id") != task_id:
+                errors.append(f"{event.event_type} task identity is inconsistent")
+        if len(events) == 3:
+            if staged.get("schema_version") != 1:
+                errors.append("unsupported or missing execution-bundle schema version")
+            files = staged.get("files")
+            if not isinstance(files, list) or not files:
+                errors.append("staged bundle manifest must contain files")
+                files = []
+            try:
+                calculated = content_hash({"schema_version": 1, "files": files})
+            except (TypeError, ValueError):
+                calculated = None
+                errors.append("staged bundle manifest is not canonical JSON data")
+            bundle_hash = staged.get("bundle_hash")
+            if calculated != bundle_hash:
+                errors.append("staged bundle manifest hash is invalid")
+            if started.get("bundle_hash") != bundle_hash or completed.get("bundle_hash") != bundle_hash:
+                errors.append("process evidence bundle hash does not match staged manifest")
+            for field in ("executable_sha256", "argv_hash", "process_id"):
+                if started.get(field) != completed.get(field):
+                    errors.append(f"process completion {field} does not match launch evidence")
+            for field in ("executable_sha256", "argv_hash"):
+                value = started.get(field)
+                if not isinstance(value, str) or len(value) != 64:
+                    errors.append(f"process launch {field} is not a SHA-256 digest")
+            if not isinstance(started.get("process_id"), int) or started.get("process_id", 0) <= 0:
+                errors.append("process launch PID is invalid")
+            timed_out = completed.get("timed_out")
+            return_code = completed.get("return_code")
+            expected_status = "TIMED_OUT" if timed_out else ("SUCCEEDED" if return_code == 0 else "FAILED")
+            if completed.get("status") != expected_status:
+                errors.append("process status does not match timeout and exit-code evidence")
+            for field in ("stdout_sha256", "stderr_sha256"):
+                value = completed.get(field)
+                if not isinstance(value, str) or len(value) != 64:
+                    errors.append(f"{field} is not a SHA-256 digest")
+            duration = completed.get("duration_seconds")
+            if not isinstance(duration, (int, float)) or duration < 0:
+                errors.append("process duration is invalid")
+            if completed.get("bundle_verified_after") is not True:
+                errors.append("staged bundle failed post-execution verification")
+        return ProcessClosureVerification(
+            valid=not errors, run_id=run_id, task_id=task_id,
+            event_count=len(events), errors=tuple(errors),
         )
 
     def close(self) -> None:
