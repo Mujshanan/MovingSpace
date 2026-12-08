@@ -4,6 +4,10 @@ from .anchoring import (
     EvidenceExportVerification, KeyRotationRecord, LedgerCheckpoint,
     append_key_rotation, publish_checkpoint, verify_anchor_receipt, verify_checkpoint,
 )
+from .anchor_service import (
+    AnchorReceiptV2, FilesystemAnchorStore, HTTPAnchorProvider,
+    create_anchor_http_server, verify_anchor_receipt_v2,
+)
 from .attestation import ArtifactAttestation, ArtifactDigest, ArtifactVerification
 from .contracts import (
     ExecutionResult, ExecutionStatus, RunRecord, TaskSpec, Verdict,
@@ -27,9 +31,9 @@ from .lifecycle import (
 )
 
 __all__ = [
-    "AdapterCapabilities", "AnchorProvider", "AnchorReceipt", "Ed25519Signer",
+    "AdapterCapabilities", "AnchorProvider", "AnchorReceipt", "AnchorReceiptV2", "Ed25519Signer",
     "EvidenceExport", "EvidenceExportVerification", "KeyRotationRecord", "LedgerCheckpoint",
-    "append_key_rotation", "publish_checkpoint", "verify_anchor_receipt", "verify_checkpoint", "ArtifactAttestation", "ArtifactDigest", "ArtifactVerification",
+    "append_key_rotation", "publish_checkpoint", "verify_anchor_receipt", "verify_checkpoint",\n    "FilesystemAnchorStore", "HTTPAnchorProvider", "create_anchor_http_server", "verify_anchor_receipt_v2", "ArtifactAttestation", "ArtifactDigest", "ArtifactVerification",
     "AuthorizationDenied", "AuthorizationEvent", "AuthorizationGrant", "AuthorizationService",
     "BundleFile", "CALEngine", "ExecutionBundle", "ExecutionReceipt", "ExecutionResult",
     "ExecutionStatus", "EvidenceLedger", "IncompleteRun", "InvalidTransition", "LedgerEvent",
@@ -40,4 +44,4 @@ __all__ = [
     "Verdict", "VerificationResult", "VersionManifest", "Verifier", "content_hash",
 ]
 
-__version__ = "0.11.0"
+__version__ = "0.12.0"
