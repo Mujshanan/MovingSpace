@@ -7,6 +7,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from .attestation import ArtifactAttestation
 from .contracts import (
     ExecutionResult, ExecutionStatus, RunRecord, TaskSpec, Verdict,
     VerificationResult, content_hash,
@@ -82,6 +83,7 @@ class CALEngine:
         self, task: TaskSpec, verifier: Verifier | None, *,
         version_manifest: Any | None = None,
         authorization_event: Any | None = None,
+        artifact_attestation: ArtifactAttestation | None = None,
     ) -> RunRecord:
         run_id = str(uuid.uuid4())
         manifest_hash = (
@@ -89,9 +91,22 @@ class CALEngine:
             if version_manifest is not None else None
         )
         authorization_hash = None
+        artifact_attestation_hash = None
+        artifact_hashes: dict[str, str] = {}
         if self._ledger is not None:
             if version_manifest is None or not manifest_hash:
                 raise ValueError("ledger-backed runs require an exact version_manifest")
+            if artifact_attestation is None:
+                raise ValueError("ledger-backed runs require an artifact_attestation")
+            artifact_check = artifact_attestation.verify(version_manifest)
+            if not artifact_check.valid:
+                raise ValueError("artifact attestation rejected: " + "; ".join(artifact_check.errors))
+            artifact_attestation_hash = artifact_attestation.attestation_hash
+            artifact_hashes = artifact_attestation.artifact_hashes
+            self._ledger.append_artifact_attestation(
+                task_id=task.task_id,
+                attestation=artifact_attestation,
+            )
             if authorization_event is None:
                 raise ValueError("ledger-backed runs require a successful authorization_event")
             if not authorization_event.authorized:
@@ -125,6 +140,8 @@ class CALEngine:
             "input_hash": task.input_hash,
             "manifest_hash": manifest_hash,
             "authorization_event_hash": authorization_hash,
+            "artifact_attestation_hash": artifact_attestation_hash,
+            "artifact_hashes": artifact_hashes,
         }
         if self._ledger is not None:
             self._ledger.append(
@@ -200,6 +217,8 @@ class CALEngine:
                 record, run_id=run_id, manifest_hash=manifest_hash,
                 operation=task.operation,
                 authorization_event_hash=authorization_hash,
+                artifact_attestation_hash=artifact_attestation_hash,
+                artifact_hashes=artifact_hashes,
             )
             self._ledger.append(
                 event_type="cal.run.completed",
