@@ -67,6 +67,11 @@ def test_success_persists_bound_start_execution_verification_and_terminal(tmp_pa
         assert all(e.payload["manifest_hash"] == manifest().manifest_hash for e in events)
         assert ledger.verify().valid
         assert engine.incomplete_runs() == ()
+        closure = ledger.verify_run_closure(events[1].payload["run_id"])
+        assert closure.valid, closure.errors
+        assert closure.task_id == "t-1"
+        assert closure.input_hash == record.input_hash
+        assert closure.manifest_hash == manifest().manifest_hash
 
 
 def test_execution_failure_is_recorded_and_verification_abstains(tmp_path):
@@ -143,3 +148,34 @@ def test_incomplete_run_survives_restart_and_is_not_relabelled_solver_failure(tm
         recovered = CALEngine(RegistryExecutor({}), reopened).incomplete_runs()
         assert len(recovered) == 1
         assert recovered[0].task_id == "t-6"
+
+
+def test_ledger_backed_run_rejects_missing_or_mismatched_authorization(tmp_path):
+    called = []
+    with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
+        engine = CALEngine(RegistryExecutor({"solve": lambda _: called.append(True) or {}}), ledger)
+        task = TaskSpec("t-7", "solve")
+        import pytest
+        with pytest.raises(ValueError, match="authorization_event"):
+            engine.run(task, PassingVerifier(), version_manifest=manifest())
+        wrong_task = TaskSpec("different-task", "solve")
+        with pytest.raises(ValueError, match="task_id"):
+            engine.run(task, PassingVerifier(), version_manifest=manifest(),
+                       authorization_event=authorization(wrong_task))
+    assert called == []
+
+
+def test_run_closure_rejects_unbound_manifest_or_missing_authorization(tmp_path):
+    with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
+        ledger.append(
+            event_type="cal.run.started", aggregate_id="t-8",
+            payload={
+                "run_id": "run-unclosed", "task_id": "t-8", "operation": "solve",
+                "input_hash": "a" * 64, "manifest_hash": None,
+                "authorization_event_hash": None,
+            },
+        )
+        closure = ledger.verify_run_closure("run-unclosed")
+        assert not closure.valid
+        assert any("version-manifest" in error for error in closure.errors)
+        assert any("authorization event" in error for error in closure.errors)
