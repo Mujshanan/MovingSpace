@@ -1,4 +1,4 @@
-"""CAL: Certified Automation Loop — verification and lifecycle kernel."""
+"""CAL: Certified Automation Loop — verification, lifecycle, and governance kernel."""
 from .contracts import (
     ExecutionResult,
     ExecutionStatus,
@@ -9,7 +9,18 @@ from .contracts import (
     content_hash,
 )
 from .engine import CALEngine, RegistryExecutor, Verifier
-from .governance import (\n    AuthorizationDenied,\n    AuthorizationEvent,\n    AuthorizationGrant,\n    AuthorizationService,\n    OverrideAction,\n    OverrideController,\n    OverrideEvent,\n    OverrideOutcome,\n    VersionManifest,\n)\nfrom .lifecycle import (
+from .governance import (
+    AuthorizationDenied,
+    AuthorizationEvent,
+    AuthorizationGrant,
+    AuthorizationService,
+    OverrideAction,
+    OverrideController,
+    OverrideEvent,
+    OverrideOutcome,
+    VersionManifest,
+)
+from .lifecycle import (
     AdapterCapabilities,
     InvalidTransition,
     LifecycleEvent,
@@ -19,20 +30,29 @@ from .governance import (\n    AuthorizationDenied,\n    AuthorizationEvent,\n  
 )
 
 __all__ = [
-    "AdapterCapabilities",\n    "AuthorizationDenied",\n    "AuthorizationEvent",\n    "AuthorizationGrant",\n    "AuthorizationService",
+    "AdapterCapabilities",
+    "AuthorizationDenied",
+    "AuthorizationEvent",
+    "AuthorizationGrant",
+    "AuthorizationService",
     "CALEngine",
     "ExecutionResult",
     "ExecutionStatus",
     "InvalidTransition",
     "LifecycleEvent",
-    "OverrideAction",\n    "OverrideController",\n    "OverrideEvent",\n    "OverrideOutcome",\n    "RegistryExecutor",
+    "OverrideAction",
+    "OverrideController",
+    "OverrideEvent",
+    "OverrideOutcome",
+    "RegistryExecutor",
     "RetryPolicy",
     "RunRecord",
     "TaskLifecycle",
     "TaskSpec",
     "TaskState",
     "Verdict",
-    "VerificationResult",\n    "VersionManifest",
+    "VerificationResult",
+    "VersionManifest",
     "Verifier",
     "content_hash",
 ]
