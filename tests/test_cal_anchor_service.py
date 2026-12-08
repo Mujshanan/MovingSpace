@@ -3,7 +3,7 @@ import json
 import pytest
 
 from cal import (
-    AnchorHTTPClient, AnchorRejected, AnchorStore,
+    AnchorHTTPClient, AnchorRejected, AnchorStore, restore_evidence_export,
     Ed25519Signer, EvidenceExport, EvidenceLedger, LedgerCheckpoint,
     RollbackDetected, verify_recovery_export,
 )
@@ -47,8 +47,10 @@ def test_anchor_store_rejects_rollback_and_same_sequence_fork(tmp_path):
             new_export, latest_checkpoint = make_export(ledger, ledger_signer)
         store.publish_export(old_export, trusted_signing_keys=trusted(ledger_signer))
         store.publish_export(new_export, trusted_signing_keys=trusted(ledger_signer))
-        with pytest.raises(AnchorRejected, match="stale checkpoint"):
-            store.publish_export(old_export, trusted_signing_keys=trusted(ledger_signer))
+        # Retrying an older accepted publication is idempotent and cannot move the head.
+        old_retry = store.publish_export(old_export, trusted_signing_keys=trusted(ledger_signer))
+        assert old_retry.head_sequence == 1
+        assert store.latest()["checkpoint"]["checkpoint_hash"] == latest_checkpoint.checkpoint_hash
 
         fork = tmp_path / "fork.sqlite"
         with EvidenceLedger(fork) as other:
@@ -200,3 +202,65 @@ def test_anchor_store_database_survives_reopen(tmp_path):
         assert reopened.latest()["checkpoint"]["checkpoint_hash"] == checkpoint.checkpoint_hash
     finally:
         reopened.close()
+
+
+def test_verified_recovery_rebuilds_fresh_ledger_atomically(tmp_path):
+    signer, provider = Ed25519Signer.generate(), Ed25519Signer.generate()
+    store = AnchorStore(tmp_path / "anchor.sqlite", provider_id="anchor-a", signer=provider)
+    try:
+        with EvidenceLedger(tmp_path / "source.sqlite") as source:
+            source.append(event_type="one", aggregate_id="x", payload={"a": 1})
+            source.append(event_type="two", aggregate_id="x", payload={"b": 2})
+            export, checkpoint = make_export(source, signer)
+        store.publish_export(export, trusted_signing_keys=trusted(signer))
+        latest = store.latest()
+
+        class Client:
+            pinned_provider_key_id = provider.key_id
+            pinned_provider_public_key = provider.public_key_bytes
+            def latest(self):
+                return latest_value
+        latest_value = latest
+
+        destination = tmp_path / "restored.sqlite"
+        result = restore_evidence_export(
+            export, destination, Client(), trusted_signing_keys=trusted(signer)
+        )
+        assert result.event_count == 2
+        assert result.head_hash == checkpoint.head_hash
+        with EvidenceLedger(destination) as restored:
+            check = restored.verify()
+            assert check.valid
+            assert check.event_count == 2
+            assert check.last_hash == checkpoint.head_hash
+        with pytest.raises(FileExistsError):
+            restore_evidence_export(
+                export, destination, Client(), trusted_signing_keys=trusted(signer)
+            )
+    finally:
+        store.close()
+
+
+def test_recovery_refuses_existing_destination_before_mutation(tmp_path):
+    signer, provider = Ed25519Signer.generate(), Ed25519Signer.generate()
+    store = AnchorStore(tmp_path / "anchor.sqlite", provider_id="anchor-a", signer=provider)
+    try:
+        with EvidenceLedger(tmp_path / "source.sqlite") as ledger:
+            ledger.append(event_type="one", aggregate_id="x", payload={})
+            export, _ = make_export(ledger, signer)
+        store.publish_export(export, trusted_signing_keys=trusted(signer))
+        latest = store.latest()
+        class Client:
+            pinned_provider_key_id = provider.key_id
+            pinned_provider_public_key = provider.public_key_bytes
+            def latest(self):
+                return latest
+        destination = tmp_path / "already-there.sqlite"
+        destination.write_text("preserve me")
+        with pytest.raises(FileExistsError):
+            restore_evidence_export(
+                export, destination, Client(), trusted_signing_keys=trusted(signer)
+            )
+        assert destination.read_text() == "preserve me"
+    finally:
+        store.close()
