@@ -1,5 +1,5 @@
 """CAL: Certified Automation Loop — verification, lifecycle, and governance kernel."""
-from .attestation import ArtifactAttestation, ArtifactDigest, ArtifactVerification
+from .anchoring import (\n    AnchorProvider, AnchorReceipt, Ed25519Signer, EvidenceExport,\n    EvidenceExportVerification, KeyRotationRecord, LedgerCheckpoint,\n    append_key_rotation, publish_checkpoint, verify_anchor_receipt, verify_checkpoint,\n)\nfrom .attestation import ArtifactAttestation, ArtifactDigest, ArtifactVerification
 from .contracts import (
     ExecutionResult, ExecutionStatus, RunRecord, TaskSpec, Verdict,
     VerificationResult, content_hash,
@@ -22,7 +22,7 @@ from .lifecycle import (
 )
 
 __all__ = [
-    "AdapterCapabilities", "ArtifactAttestation", "ArtifactDigest", "ArtifactVerification",
+    "AdapterCapabilities", "AnchorProvider", "AnchorReceipt", "Ed25519Signer",\n    "EvidenceExport", "EvidenceExportVerification", "KeyRotationRecord", "LedgerCheckpoint",\n    "append_key_rotation", "publish_checkpoint", "verify_anchor_receipt", "verify_checkpoint", "ArtifactAttestation", "ArtifactDigest", "ArtifactVerification",
     "AuthorizationDenied", "AuthorizationEvent", "AuthorizationGrant", "AuthorizationService",
     "BundleFile", "CALEngine", "ExecutionBundle", "ExecutionReceipt", "ExecutionResult",
     "ExecutionStatus", "EvidenceLedger", "IncompleteRun", "InvalidTransition", "LedgerEvent",
@@ -33,4 +33,4 @@ __all__ = [
     "Verdict", "VerificationResult", "VersionManifest", "Verifier", "content_hash",
 ]
 
-__version__ = "0.10.0"
+__version__ = "0.11.0"
