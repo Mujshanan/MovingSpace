@@ -91,7 +91,7 @@ def test_policy_epoch_skip_fork_and_threshold_invalidity_rejected():
     with pytest.raises(ValueError, match="threshold"):
         WitnessPolicy.create(epoch=1, providers=genesis.providers, threshold=4,
                              predecessor_digest=genesis.digest)
-    with pytest.raises(PolicyRejected, match="epoch rollback, skip, or fork"):
+    with pytest.raises(PolicyRejected, match="extend exactly the previous epoch"):
         next_policy = WitnessPolicy.create(
             epoch=2, providers=genesis.providers, threshold=2,
             predecessor_digest=genesis.digest,
