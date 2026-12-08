@@ -67,6 +67,8 @@ def test_older_checkpoint_is_rejected_as_rollback(tmp_path):
     first, second = build_history(tmp_path / "source.sqlite", cal_signer, 2)
     anchor = store(tmp_path / "anchor", cal_signer, provider)
     anchor.publish("ledger-A", second[0].to_dict(), second[1])
+    # The head is reconstructed from retained signed records if the pointer is lost.
+    (anchor._ledger_dir("ledger-A") / "latest.json").unlink()
     with pytest.raises(ValueError, match="rollback rejected"):
         anchor.publish("ledger-A", first[0].to_dict(), first[1])
 
@@ -216,3 +218,17 @@ def test_anchor_accepts_export_with_signed_cal_key_rotation(tmp_path):
     receipt = anchor.publish("rotated-ledger", checkpoint.to_dict(), package)
     assert receipt.head_sequence == 3
     assert anchor.recover("rotated-ledger", checkpoint.checkpoint_hash) == package
+
+
+def test_recovery_detects_modified_retained_export(tmp_path):
+    cal_signer, provider = Ed25519Signer.generate(), Ed25519Signer.generate()
+    checkpoint, package = build_history(tmp_path / "source.sqlite", cal_signer, 1)[0]
+    anchor = store(tmp_path / "anchor", cal_signer, provider)
+    anchor.publish("ledger-A", checkpoint.to_dict(), package)
+    export_path = (
+        anchor._ledger_dir("ledger-A") / "anchors"
+        / (checkpoint.checkpoint_hash + ".evidence.json")
+    )
+    export_path.write_bytes(package + b" ")
+    with pytest.raises(ValueError, match="digest mismatch"):
+        anchor.recover("ledger-A", checkpoint.checkpoint_hash)
