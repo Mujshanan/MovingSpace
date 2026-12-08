@@ -8,6 +8,10 @@ from .anchor_service import (
     AnchorHTTPClient, AnchorRejected, AnchorStore, AnchorUnavailable, EvidenceRecoveryResult,
     RollbackDetected, restore_evidence_export, serve_anchor_store, verify_recovery_export,
 )
+from .multi_anchor import (
+    MultiAnchorHTTPClient, MultiProviderEvidenceRecoveryResult,
+    restore_multi_provider_evidence_export, verify_multi_provider_recovery_export,
+)
 from .witnessing import (
     CheckpointProgression, WitnessBundle, WitnessRejected, WitnessVerification,
     verify_checkpoint_progression, verify_witness_bundle,
@@ -36,6 +40,8 @@ from .lifecycle import (
 
 __all__ = [
     "AdapterCapabilities", "AnchorHTTPClient", "AnchorRejected", "AnchorStore",
+    "MultiAnchorHTTPClient", "MultiProviderEvidenceRecoveryResult",
+    "restore_multi_provider_evidence_export", "verify_multi_provider_recovery_export",
     "CheckpointProgression", "WitnessBundle", "WitnessRejected", "WitnessVerification",
     "verify_checkpoint_progression", "verify_witness_bundle",
     "AnchorUnavailable", "EvidenceRecoveryResult", "RollbackDetected", "restore_evidence_export",
@@ -52,4 +58,4 @@ __all__ = [
     "Verdict", "VerificationResult", "VersionManifest", "Verifier", "content_hash",
 ]
 
-__version__ = "0.13.0"
+__version__ = "0.14.0"

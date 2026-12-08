@@ -175,3 +175,27 @@ independent ownership or failure domains, and this is not a consensus or Byzanti
 fault-tolerant protocol.
 
 See [CAL-013 witness specification](docs/CAL_013_MULTI_PROVIDER_WITNESSING.md).
+
+
+## CAL-014 — quorum-backed recovery and persistent witness state
+
+CAL-014 connects CAL-013 witness bundles to the CAL-012 recovery path. A
+`MultiAnchorHTTPClient` coordinates existing HTTPS-pinned provider clients, requires
+a configured threshold for publication, and reads the highest provider-retained
+checkpoint only when a matching quorum agrees at that maximum sequence. A newer
+minority head or same-sequence fork prevents fallback to a lower checkpoint.
+
+Recovery verifies the complete CAL evidence export and CAL signing-key trust, checks
+the provider receipt quorum against the exact retained latest checkpoint, and can
+optionally verify progression from a previously accepted checkpoint. Restoration
+rebuilds a fresh SQLite ledger in a temporary file, rechecks every event hash, and
+publishes the destination atomically without overwriting an existing file.
+
+The provider databases are the persistent witness-state authorities: their retained
+monotonic heads survive application restart and loss of the original ledger host.
+They must be independently administered and backed up. SQLite is not WORM; rollback
+or loss of the provider quorum or its backups is outside this guarantee. This is
+client-side quorum verification, not distributed consensus or Byzantine fault
+tolerance. CAL-012 single-provider APIs remain available unchanged.
+
+See [CAL-014 recovery integration](docs/CAL_014_MULTI_PROVIDER_RECOVERY.md).
