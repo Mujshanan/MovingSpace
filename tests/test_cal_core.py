@@ -3,8 +3,8 @@ from cal import (
     ExecutionStatus,
     RegistryExecutor,
     TaskSpec,
-    VerificationResult,
     Verdict,
+    VerificationResult,
 )
 
 
