@@ -1,0 +1,291 @@
+"""SQLite-backed durable append-only evidence ledger for CAL-004.
+
+The ledger provides transactional persistence and tamper-evidence for retained
+records. It is not WORM storage and cannot defend against a privileged actor who
+can rewrite the database, disable triggers, and recompute the chain.
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Mapping
+
+from .contracts import canonical_json, content_hash
+
+_GENESIS_HASH = "0" * 64
+_SCHEMA_VERSION = 1
+
+
+@dataclass(frozen=True, slots=True)
+class LedgerEvent:
+    sequence: int
+    event_type: str
+    aggregate_id: str
+    payload: Mapping[str, Any]
+    previous_hash: str
+    event_hash: str
+
+
+@dataclass(frozen=True, slots=True)
+class LedgerVerification:
+    valid: bool
+    event_count: int
+    last_hash: str
+    errors: tuple[str, ...]
+
+
+class EvidenceLedger:
+    """Transactional SQLite event ledger with ordered replay and chain verification."""
+
+    def __init__(self, path: str | Path, *, timeout: float = 5.0):
+        self.path = str(path)
+        self._connection = sqlite3.connect(
+            self.path, timeout=timeout, isolation_level=None
+        )
+        self._connection.row_factory = sqlite3.Row
+        self._connection.execute("PRAGMA foreign_keys = ON")
+        self._connection.execute(f"PRAGMA busy_timeout = {int(timeout * 1000)}")
+        self._initialize()
+
+    def _initialize(self) -> None:
+        version = self._connection.execute("PRAGMA user_version").fetchone()[0]
+        if version not in (0, _SCHEMA_VERSION):
+            raise RuntimeError(f"unsupported evidence ledger schema version: {version}")
+        self._connection.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS ledger_state (
+                singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+                last_sequence INTEGER NOT NULL,
+                last_hash TEXT NOT NULL
+            );
+            INSERT OR IGNORE INTO ledger_state(singleton, last_sequence, last_hash)
+            VALUES (1, 0, '0000000000000000000000000000000000000000000000000000000000000000');
+
+            CREATE TABLE IF NOT EXISTS ledger_events (
+                sequence INTEGER PRIMARY KEY,
+                event_type TEXT NOT NULL,
+                aggregate_id TEXT NOT NULL,
+                payload_json TEXT NOT NULL,
+                previous_hash TEXT NOT NULL,
+                event_hash TEXT NOT NULL UNIQUE
+            );
+
+            CREATE TRIGGER IF NOT EXISTS ledger_events_no_update
+            BEFORE UPDATE ON ledger_events
+            BEGIN
+                SELECT RAISE(ABORT, 'evidence ledger events are append-only');
+            END;
+
+            CREATE TRIGGER IF NOT EXISTS ledger_events_no_delete
+            BEFORE DELETE ON ledger_events
+            BEGIN
+                SELECT RAISE(ABORT, 'evidence ledger events are append-only');
+            END;
+            """
+        )
+        self._connection.execute(f"PRAGMA user_version = {_SCHEMA_VERSION}")
+
+    def append(
+        self,
+        *,
+        event_type: str,
+        aggregate_id: str,
+        payload: Mapping[str, Any],
+    ) -> LedgerEvent:
+        if not event_type.strip() or not aggregate_id.strip():
+            raise ValueError("event_type and aggregate_id must not be empty")
+        if not isinstance(payload, Mapping):
+            raise TypeError("payload must be a mapping")
+        payload_json = canonical_json(dict(payload))
+        payload_copy = json.loads(payload_json)
+
+        self._connection.execute("BEGIN IMMEDIATE")
+        try:
+            state = self._connection.execute(
+                "SELECT last_sequence, last_hash FROM ledger_state WHERE singleton = 1"
+            ).fetchone()
+            if state is None:
+                raise RuntimeError("ledger state row is missing")
+            sequence = state["last_sequence"] + 1
+            previous_hash = state["last_hash"]
+            hash_payload = {
+                "schema_version": _SCHEMA_VERSION,
+                "sequence": sequence,
+                "event_type": event_type,
+                "aggregate_id": aggregate_id,
+                "payload": payload_copy,
+                "previous_hash": previous_hash,
+            }
+            event_hash = content_hash(hash_payload)
+            self._connection.execute(
+                """
+                INSERT INTO ledger_events
+                (sequence, event_type, aggregate_id, payload_json, previous_hash, event_hash)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (sequence, event_type, aggregate_id, payload_json, previous_hash, event_hash),
+            )
+            self._connection.execute(
+                "UPDATE ledger_state SET last_sequence = ?, last_hash = ? WHERE singleton = 1",
+                (sequence, event_hash),
+            )
+            self._connection.execute("COMMIT")
+        except Exception:
+            self._connection.execute("ROLLBACK")
+            raise
+        return LedgerEvent(
+            sequence, event_type, aggregate_id, payload_copy, previous_hash, event_hash
+        )
+
+    def append_run_record(
+        self, record: Any, *, run_id: str | None = None,
+        manifest_hash: str | None = None,
+    ) -> LedgerEvent:
+        """Persist a CAL RunRecord without mutating its source object."""
+        from dataclasses import asdict
+        from enum import Enum
+
+        data = asdict(record)
+
+        def encode(value: Any) -> Any:
+            if isinstance(value, Enum):
+                return value.value
+            if isinstance(value, dict):
+                return {key: encode(item) for key, item in value.items()}
+            if isinstance(value, (list, tuple)):
+                return [encode(item) for item in value]
+            return value
+
+        payload = encode(data)
+        payload["run_id"] = run_id
+        payload["manifest_hash"] = manifest_hash
+        payload["input_hash"] = record.input_hash
+        return self.append(
+            event_type="cal.run_record",
+            aggregate_id=record.task_id,
+            payload=payload,
+        )
+
+    def append_authorization_event(self, event: Any) -> LedgerEvent:
+        """Persist a CAL-003 authorization decision with its version/input binding."""
+        from dataclasses import asdict
+        from enum import Enum
+
+        payload = asdict(event)
+        payload = {
+            key: value.value if isinstance(value, Enum) else value
+            for key, value in payload.items()
+        }
+        return self.append(
+            event_type="cal.authorization",
+            aggregate_id=event.task_id,
+            payload=payload,
+        )
+
+    def append_override_event(self, event: Any) -> LedgerEvent:
+        """Persist a CAL-003 override without changing its original verifier verdict."""
+        from dataclasses import asdict
+        from enum import Enum
+
+        payload = asdict(event)
+        payload = {
+            key: value.value if isinstance(value, Enum) else value
+            for key, value in payload.items()
+        }
+        return self.append(
+            event_type="cal.override",
+            aggregate_id=event.task_id,
+            payload=payload,
+        )
+
+    def replay(self, *, aggregate_id: str | None = None) -> tuple[LedgerEvent, ...]:
+        if aggregate_id is None:
+            rows = self._connection.execute(
+                "SELECT * FROM ledger_events ORDER BY sequence"
+            ).fetchall()
+        else:
+            rows = self._connection.execute(
+                "SELECT * FROM ledger_events WHERE aggregate_id = ? ORDER BY sequence",
+                (aggregate_id,),
+            ).fetchall()
+        return tuple(
+            LedgerEvent(
+                row["sequence"],
+                row["event_type"],
+                row["aggregate_id"],
+                json.loads(row["payload_json"]),
+                row["previous_hash"],
+                row["event_hash"],
+            )
+            for row in rows
+        )
+
+    def verify(self) -> LedgerVerification:
+        errors: list[str] = []
+        try:
+            integrity = self._connection.execute("PRAGMA integrity_check").fetchall()
+            if len(integrity) != 1 or integrity[0][0] != "ok":
+                errors.append("SQLite integrity_check failed")
+            rows = self._connection.execute(
+                "SELECT * FROM ledger_events ORDER BY sequence"
+            ).fetchall()
+            previous_hash = _GENESIS_HASH
+            expected_sequence = 1
+            for row in rows:
+                if row["sequence"] != expected_sequence:
+                    errors.append(
+                        f"sequence gap: expected {expected_sequence}, found {row['sequence']}"
+                    )
+                    break
+                if row["previous_hash"] != previous_hash:
+                    errors.append(f"previous-hash mismatch at sequence {expected_sequence}")
+                    break
+                try:
+                    payload = json.loads(row["payload_json"])
+                    if canonical_json(payload) != row["payload_json"]:
+                        errors.append(f"non-canonical payload at sequence {expected_sequence}")
+                        break
+                    hash_payload = {
+                        "schema_version": _SCHEMA_VERSION,
+                        "sequence": row["sequence"],
+                        "event_type": row["event_type"],
+                        "aggregate_id": row["aggregate_id"],
+                        "payload": payload,
+                        "previous_hash": row["previous_hash"],
+                    }
+                    calculated = content_hash(hash_payload)
+                except (TypeError, ValueError, json.JSONDecodeError):
+                    errors.append(f"invalid payload at sequence {expected_sequence}")
+                    break
+                if calculated != row["event_hash"]:
+                    errors.append(f"event-hash mismatch at sequence {expected_sequence}")
+                    break
+                previous_hash = row["event_hash"]
+                expected_sequence += 1
+
+            state = self._connection.execute(
+                "SELECT last_sequence, last_hash FROM ledger_state WHERE singleton = 1"
+            ).fetchone()
+            if state is None:
+                errors.append("ledger state row is missing")
+            elif (
+                state["last_sequence"] != len(rows)
+                or state["last_hash"] != previous_hash
+            ):
+                errors.append("ledger state head does not match retained event chain")
+            return LedgerVerification(
+                not errors, len(rows), previous_hash, tuple(errors)
+            )
+        except sqlite3.DatabaseError as exc:
+            return LedgerVerification(False, 0, _GENESIS_HASH, (str(exc),))
+
+    def close(self) -> None:
+        self._connection.close()
+
+    def __enter__(self) -> EvidenceLedger:
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, traceback: Any) -> None:
+        self.close()
