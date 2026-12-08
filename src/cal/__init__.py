@@ -8,6 +8,10 @@ from .anchor_service import (
     AnchorHTTPClient, AnchorRejected, AnchorStore, AnchorUnavailable, EvidenceRecoveryResult,
     RollbackDetected, restore_evidence_export, serve_anchor_store, verify_recovery_export,
 )
+from .witnessing import (
+    CheckpointProgression, WitnessBundle, WitnessRejected, WitnessVerification,
+    verify_checkpoint_progression, verify_witness_bundle,
+)
 from .attestation import ArtifactAttestation, ArtifactDigest, ArtifactVerification
 from .contracts import (
     ExecutionResult, ExecutionStatus, RunRecord, TaskSpec, Verdict,
@@ -32,6 +36,8 @@ from .lifecycle import (
 
 __all__ = [
     "AdapterCapabilities", "AnchorHTTPClient", "AnchorRejected", "AnchorStore",
+    "CheckpointProgression", "WitnessBundle", "WitnessRejected", "WitnessVerification",
+    "verify_checkpoint_progression", "verify_witness_bundle",
     "AnchorUnavailable", "EvidenceRecoveryResult", "RollbackDetected", "restore_evidence_export",
     "serve_anchor_store", "verify_recovery_export", "AnchorProvider", "AnchorReceipt", "Ed25519Signer",
     "EvidenceExport", "EvidenceExportVerification", "KeyRotationRecord", "LedgerCheckpoint",
@@ -46,4 +52,4 @@ __all__ = [
     "Verdict", "VerificationResult", "VersionManifest", "Verifier", "content_hash",
 ]
 
-__version__ = "0.12.0"
+__version__ = "0.13.0"
