@@ -2,7 +2,7 @@ name: CAL Python tests
 
 on:
   push:
-    branches: ["feature/cal-001-core-execution", "feature/cal-003-authorization-overrides", "feature/cal-004-durable-evidence-ledger"]
+    branches: ["feature/cal-001-core-execution", "feature/cal-003-authorization-overrides", "feature/cal-004-durable-evidence-ledger", "feature/cal-005-execution-evidence-integration"]
     paths:
       - "src/cal/**"
       - "tests/**"
