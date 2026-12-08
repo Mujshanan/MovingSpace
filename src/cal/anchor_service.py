@@ -23,7 +23,6 @@ from typing import Any, Mapping
 
 from .anchoring import (
     Ed25519Signer, EvidenceExport, _b64, _key_id, _verify_signature,
-    verify_checkpoint,
 )
 from .contracts import canonical_json, content_hash
 
@@ -164,9 +163,6 @@ class FilesystemAnchorStore:
         raw = evidence_export.encode("utf-8") if isinstance(evidence_export, str) else evidence_export
         if not isinstance(raw, bytes) or len(raw) > _MAX_EXPORT_BYTES:
             raise ValueError("evidence export must be bytes within the configured size limit")
-        valid, errors = verify_checkpoint(checkpoint, self.trusted_signing_keys)
-        if not valid:
-            raise ValueError("checkpoint rejected: " + "; ".join(errors))
         verification = EvidenceExport.verify(raw, self.trusted_signing_keys)
         if not verification.valid:
             raise ValueError("evidence export rejected: " + "; ".join(verification.errors))
