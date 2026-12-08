@@ -66,7 +66,7 @@ def _policy_payload(
     required_witnesses: int,
     effective_checkpoint_hash: str,
 ) -> dict[str, Any]:
-    if schema_version != 1:
+    if isinstance(schema_version, bool) or schema_version != 1:
         raise WitnessPolicyRejected("unsupported witness policy schema")
     if not isinstance(policy_id, str) or not policy_id.strip():
         raise WitnessPolicyRejected("policy_id must be a non-empty string")
@@ -181,6 +181,12 @@ class WitnessPolicy:
     def from_dict(cls, document: Mapping[str, Any]) -> WitnessPolicy:
         if not isinstance(document, Mapping):
             raise WitnessPolicyRejected("witness policy must be an object")
+        expected_fields = {
+            "schema_version", "policy_id", "epoch", "predecessor_policy_hash",
+            "provider_keys", "required_witnesses", "effective_checkpoint_hash", "policy_hash",
+        }
+        if set(document) != expected_fields:
+            raise WitnessPolicyRejected("witness policy has missing or unexpected fields")
         try:
             encoded_keys = document["provider_keys"]
             if not isinstance(encoded_keys, Mapping):
@@ -255,6 +261,45 @@ class WitnessPolicyTransition:
 
     def to_bytes(self) -> bytes:
         return canonical_json(self.to_dict()).encode("utf-8")
+
+    @classmethod
+    def from_dict(cls, document: Mapping[str, Any]) -> WitnessPolicyTransition:
+        if not isinstance(document, Mapping):
+            raise WitnessPolicyRejected("policy transition must be an object")
+        expected_fields = {
+            "schema_version", "old_policy_hash", "new_policy_hash", "new_epoch",
+            "effective_checkpoint_hash", "old_signatures", "new_signatures",
+            "transition_hash",
+        }
+        if set(document) != expected_fields:
+            raise WitnessPolicyRejected("policy transition has missing or unexpected fields")
+        old_signatures = document["old_signatures"]
+        new_signatures = document["new_signatures"]
+        if not isinstance(old_signatures, list) or not isinstance(new_signatures, list):
+            raise WitnessPolicyRejected("transition signature sets must be arrays")
+        if any(not isinstance(item, dict) for item in old_signatures + new_signatures):
+            raise WitnessPolicyRejected("transition signatures must be objects")
+        return cls(
+            schema_version=document["schema_version"],
+            old_policy_hash=document["old_policy_hash"],
+            new_policy_hash=document["new_policy_hash"],
+            new_epoch=document["new_epoch"],
+            effective_checkpoint_hash=document["effective_checkpoint_hash"],
+            old_signatures=tuple(dict(item) for item in old_signatures),
+            new_signatures=tuple(dict(item) for item in new_signatures),
+            transition_hash=document["transition_hash"],
+        )
+
+    @classmethod
+    def from_bytes(cls, raw: bytes | str) -> WitnessPolicyTransition:
+        try:
+            decoded = raw.decode("utf-8") if isinstance(raw, bytes) else raw
+            document = json.loads(decoded)
+        except (UnicodeDecodeError, json.JSONDecodeError, TypeError) as exc:
+            raise WitnessPolicyRejected(f"malformed policy transition JSON: {exc}") from exc
+        if canonical_json(document) != decoded:
+            raise WitnessPolicyRejected("policy transition JSON is not canonical")
+        return cls.from_dict(document)
 
     @classmethod
     def create(
@@ -368,12 +413,12 @@ def _verify_signature_set(
 ) -> None:
     accepted: set[str] = set()
     for item in signatures:
-        if not isinstance(item, Mapping):
-            raise WitnessPolicyRejected(f"{side} transition signature must be an object")
+        if not isinstance(item, Mapping) or set(item) != {"provider_id", "key_id", "signature"}:
+            raise WitnessPolicyRejected(f"{side} transition signature has missing or unexpected fields")
         provider_id = item.get("provider_id")
         key_id = item.get("key_id")
         signature = item.get("signature")
-        if not isinstance(provider_id, str) or provider_id in accepted:
+        if not isinstance(provider_id, str) or not provider_id.strip() or provider_id in accepted:
             raise WitnessPolicyRejected(f"duplicate or invalid {side} transition signer")
         accepted.add(provider_id)
         if provider_id not in policy.provider_keys:
@@ -401,8 +446,15 @@ def verify_witness_policy_transition(
     _validate_transition_link(
         old_policy, new_policy, current_checkpoint_hash=current_checkpoint_hash
     )
-    if transition.schema_version != 1:
+    if isinstance(transition.schema_version, bool) or transition.schema_version != 1:
         raise WitnessPolicyRejected("unsupported policy transition schema")
+    if (
+        tuple(item.get("provider_id", "") for item in transition.old_signatures)
+        != tuple(sorted(item.get("provider_id", "") for item in transition.old_signatures))
+        or tuple(item.get("provider_id", "") for item in transition.new_signatures)
+        != tuple(sorted(item.get("provider_id", "") for item in transition.new_signatures))
+    ):
+        raise WitnessPolicyRejected("transition signatures must be sorted by provider identity")
     expected_payload = {
         "schema_version": 1,
         "old_policy_hash": old_policy.policy_hash,
