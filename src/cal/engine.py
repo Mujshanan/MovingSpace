@@ -150,6 +150,23 @@ class CALEngine:
                 payload=binding,
             )
 
+        if self._ledger is not None and artifact_attestation is not None:
+            dispatch_check = artifact_attestation.verify(version_manifest)
+            if not dispatch_check.valid:
+                self._ledger.append(
+                    event_type="cal.run.aborted",
+                    aggregate_id=task.task_id,
+                    payload={
+                        **binding,
+                        "reason": "artifact revalidation failed immediately before dispatch",
+                        "errors": list(dispatch_check.errors),
+                    },
+                )
+                raise ValueError(
+                    "artifact attestation changed before dispatch: "
+                    + "; ".join(dispatch_check.errors)
+                )
+
         execution = self._executor.execute(task)
         if self._ledger is not None:
             self._ledger.append(
@@ -240,7 +257,7 @@ class CALEngine:
                 continue
             if event.event_type == "cal.run.started":
                 started[run_id] = (payload, event.sequence)
-            elif event.event_type == "cal.run.completed":
+            elif event.event_type in {"cal.run.completed", "cal.run.aborted"}:
                 completed.add(run_id)
         return tuple(
             IncompleteRun(
