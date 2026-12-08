@@ -122,7 +122,7 @@ def test_publication_and_recovery_fail_when_threshold_is_not_met(tmp_path):
         quorum = MultiAnchorHTTPClient(clients, required_witnesses=2)
         with pytest.raises(AnchorUnavailable, match="publication quorum unavailable"):
             quorum.publish_export(export)
-        with pytest.raises(AnchorUnavailable, match="no provider latest state"):
+        with pytest.raises(AnchorUnavailable, match="latest-state quorum unavailable"):
             quorum.latest()
     finally:
         close_stores(stores)
