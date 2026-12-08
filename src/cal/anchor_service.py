@@ -415,7 +415,16 @@ def verify_recovery_export(
     revoked_signing_key_ids: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
     """Accept only an export whose signed head exactly matches the latest external anchor."""
-    provider_keys = {anchor_client.pinned_provider_key_id: anchor_client.pinned_provider_public_key}
+    try:
+        document = json.loads(raw_export.decode("utf-8"))
+        checkpoint = _checkpoint_from_dict(document["checkpoint"])
+    except (UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError) as exc:
+        raise AnchorRejected(f"malformed recovery export: {exc}") from exc
+    provider_keys = None
+    if document.get("anchor_receipt") is not None:
+        provider_keys = {
+            anchor_client.pinned_provider_key_id: anchor_client.pinned_provider_public_key
+        }
     verification = EvidenceExport.verify(
         raw_export, trusted_signing_keys, trusted_provider_keys=provider_keys
     )
@@ -424,11 +433,6 @@ def verify_recovery_export(
                              "; ".join(verification.errors))
     if verification.checkpoint_hash is None:
         raise AnchorRejected("recovery export has no checkpoint")
-    try:
-        document = json.loads(raw_export.decode("utf-8"))
-        checkpoint = _checkpoint_from_dict(document["checkpoint"])
-    except (UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError) as exc:
-        raise AnchorRejected(f"malformed recovery export: {exc}") from exc
     if checkpoint.key_id in revoked_signing_key_ids:
         raise AnchorRejected("recovery export checkpoint signer is revoked or suspended")
     latest = anchor_client.latest()
