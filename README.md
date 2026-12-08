@@ -4,7 +4,7 @@ MovingSpace is the research software home for moving-space structural sensitivit
 
 ## CAL status
 
-**CAL-001 core and CAL-002 lifecycle prototype (0.2.0), on branch `feature/cal-001-core-execution`.** The kernel separates task execution from independent verification. The lifecycle layer records explicit task states, attempt counts, adapter capability declarations and retry decisions.
+**CAL-001 core, CAL-002 lifecycle, and CAL-003 authorization/override prototypes (0.3.0), developed on dedicated feature branches.** The kernel separates task execution from independent verification. The lifecycle layer records explicit task states, attempt counts, adapter capability declarations and retry decisions.
 
 CAL runs explicitly registered operations and requires an independent verifier before a result can receive `PASS` or `FAIL`. Successful execution without verification produces `ABSTAIN`.
 
@@ -64,4 +64,4 @@ python -m pytest
 ruff check src/cal tests
 ```
 
-See [CAL-001 architecture](docs/CAL_001_CORE_ARCHITECTURE.md) and [CAL-002 lifecycle](docs/CAL_002_TASK_LIFECYCLE.md) for contracts, acceptance criteria and explicit non-goals. Tessera is the downstream engineering workspace and user-facing orchestration platform.
+See [CAL-001 architecture](docs/CAL_001_CORE_ARCHITECTURE.md), [CAL-002 lifecycle](docs/CAL_002_TASK_LIFECYCLE.md), and [CAL-003 authorization and overrides](docs/CAL_003_AUTHORIZATION_OVERRIDES.md) for contracts, acceptance criteria and explicit non-goals. Tessera is the downstream engineering workspace and user-facing orchestration platform.
