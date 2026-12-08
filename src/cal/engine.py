@@ -167,8 +167,8 @@ class CALEngine:
             if supervised_entrypoint not in {item.role for item in artifact_attestation.artifacts}:
                 raise ValueError("supervised entrypoint must name an attested artifact role")
             command = tuple(supervised_command)
-            if not command or supervised_entrypoint not in command[1:]:
-                raise ValueError("supervised command must explicitly reference the staged entrypoint role")
+            if not command or command[-1] != supervised_entrypoint:
+                raise ValueError("supervised command must end with the exact staged entrypoint role")
             source_check = artifact_attestation.verify(version_manifest)
             if not source_check.valid:
                 raise ValueError("artifact attestation rejected before staging: " + "; ".join(source_check.errors))
@@ -177,7 +177,12 @@ class CALEngine:
                 bundle_files, supervised_bundle_root,
                 binding_hash=artifact_attestation_hash,
             )
-            bundle_errors = supervised_bundle.verify()
+            bundle_errors = list(supervised_bundle.verify())
+            staged_by_role = {item.path: item for item in supervised_bundle.files}
+            for artifact in artifact_attestation.artifacts:
+                staged = staged_by_role.get(artifact.role)
+                if staged is None or staged.sha256 != artifact.sha256 or staged.size_bytes != artifact.size_bytes:
+                    bundle_errors.append(f"{artifact.role} staged bytes do not match the artifact attestation")
             source_recheck = artifact_attestation.verify(version_manifest)
             if bundle_errors or not source_recheck.valid:
                 raise ValueError("supervised bundle admission failed: " + "; ".join((*bundle_errors, *source_recheck.errors)))
