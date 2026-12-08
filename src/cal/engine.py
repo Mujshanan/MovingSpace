@@ -196,7 +196,11 @@ class CALEngine:
                     "evidence": dict(verification.evidence),
                 },
             )
-            self._ledger.append_run_record(record, run_id=run_id, manifest_hash=manifest_hash)
+            self._ledger.append_run_record(
+                record, run_id=run_id, manifest_hash=manifest_hash,
+                operation=task.operation,
+                authorization_event_hash=authorization_hash,
+            )
             self._ledger.append(
                 event_type="cal.run.completed",
                 aggregate_id=task.task_id,
