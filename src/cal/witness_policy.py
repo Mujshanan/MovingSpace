@@ -118,6 +118,8 @@ class PolicyTransition:
         if not isinstance(raw_policy, dict):
             raise PolicyRejected("policy transition requires a policy object")
         try:
+            if raw_policy.get("schema_version") != 1:
+                raise ValueError("unsupported witness policy schema")
             policy = WitnessPolicy.create(
                 epoch=raw_policy["epoch"],
                 providers=raw_policy["providers"],
