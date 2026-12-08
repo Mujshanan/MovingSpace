@@ -20,7 +20,7 @@ from .anchor_service import (
     RollbackDetected,
     _checkpoint_from_dict,
 )
-from .anchoring import EvidenceExport
+from .anchoring import EvidenceExport, verify_checkpoint
 from .ledger import EvidenceLedger
 from .witnessing import (
     WitnessBundle,
@@ -221,11 +221,11 @@ def verify_multi_provider_recovery_export(
     trusted_signing_keys: Mapping[str, bytes],
     revoked_signing_key_ids: frozenset[str] = frozenset(),
     previous_checkpoint: Mapping[str, Any] | None = None,
+    bootstrap: bool = False,
 ) -> dict[str, Any]:
-    """Verify the complete export against the providers' retained latest quorum head.
+    """Verify recovery with continuity from a trusted checkpoint, or explicit bootstrap.
 
-    The provider stores are the persistent witness-state authorities. An optional
-    previously accepted checkpoint adds an explicit client-side progression check.
+    Bootstrap is a separate, weaker trust claim and must be explicitly opted into.
     """
     try:
         decoded = raw_export.decode("utf-8")
@@ -262,7 +262,17 @@ def verify_multi_provider_recovery_export(
             "recovery export is not the latest checkpoint retained by the provider quorum"
         )
 
+    if previous_checkpoint is None and not bootstrap:
+        raise RollbackDetected(
+            "strict recovery requires a previously trusted checkpoint; "
+            "use explicit bootstrap only for first-time enrollment"
+        )
     if previous_checkpoint is not None:
+        prior_valid, prior_errors = verify_checkpoint(previous_checkpoint, trusted_signing_keys)
+        if not prior_valid:
+            raise RollbackDetected("previous checkpoint is not trusted: " + "; ".join(prior_errors))
+        if previous_checkpoint.get("key_id") in revoked_signing_key_ids:
+            raise RollbackDetected("previous checkpoint signer is revoked or suspended")
         try:
             progression = verify_checkpoint_progression(
                 previous_checkpoint, checkpoint.to_dict(), document["events"]
@@ -270,7 +280,12 @@ def verify_multi_provider_recovery_export(
         except (WitnessRejected, KeyError, TypeError) as exc:
             raise RollbackDetected(f"recovery checkpoint progression rejected: {exc}") from exc
     else:
-        progression = None
+        progression = {
+            "status": "BOOTSTRAP",
+            "extension_verified": False,
+            "previous_checkpoint_hash": None,
+            "current_checkpoint_hash": checkpoint.checkpoint_hash,
+        }
 
     bundle: WitnessBundle = latest["witness_bundle"]
     witness_check = verify_witness_bundle(
@@ -297,6 +312,7 @@ def restore_multi_provider_evidence_export(
     trusted_signing_keys: Mapping[str, bytes],
     revoked_signing_key_ids: frozenset[str] = frozenset(),
     previous_checkpoint: Mapping[str, Any] | None = None,
+    bootstrap: bool = False,
 ) -> MultiProviderEvidenceRecoveryResult:
     """Quorum-verify and atomically reconstruct a fresh SQLite evidence ledger."""
     accepted = verify_multi_provider_recovery_export(
@@ -305,6 +321,7 @@ def restore_multi_provider_evidence_export(
         trusted_signing_keys=trusted_signing_keys,
         revoked_signing_key_ids=revoked_signing_key_ids,
         previous_checkpoint=previous_checkpoint,
+        bootstrap=bootstrap,
     )
     target = Path(destination)
     target.parent.mkdir(parents=True, exist_ok=True)
