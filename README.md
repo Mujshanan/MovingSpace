@@ -199,3 +199,14 @@ client-side quorum verification, not distributed consensus or Byzantine fault
 tolerance. CAL-012 single-provider APIs remain available unchanged.
 
 See [CAL-014 recovery integration](docs/CAL_014_MULTI_PROVIDER_RECOVERY.md).
+
+
+## CAL-015 — Authenticated witness-policy epochs
+
+CAL-015 adds canonical, hash-identified witness policies and dual-quorum policy
+transitions: the currently trusted provider policy must authorize a transition and
+the proposed provider policy must acknowledge the same exact policy digest. Recovery
+now requires a previously trusted CAL checkpoint by default. First-time enrollment
+must explicitly set `bootstrap=True` and is reported as `BOOTSTRAP`, not as
+continuity-verified recovery. These controls do not establish provider independence,
+WORM storage, distributed consensus, Byzantine fault tolerance, or availability.
