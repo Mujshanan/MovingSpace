@@ -294,6 +294,9 @@ def verify_multi_provider_recovery_export(
                 or previous_sequence > len(document["events"])
             ):
                 raise WitnessRejected("previous checkpoint sequence is outside the exported history")
+            # A currently revoked signer cannot authorize the continuity root.
+            if previous_checkpoint.get("key_id") in revoked_signing_key_ids:
+                raise WitnessRejected("previous checkpoint signer is revoked or suspended")
             # Verify the prior checkpoint as a real, signed historical prefix, not
             # merely as caller-supplied sequence/head fields. This also replays the
             # CAL signing-key rotation lineage up to that checkpoint.
