@@ -72,15 +72,17 @@ def test_success_persists_bound_start_execution_verification_and_terminal(tmp_pa
         )
         events = ledger.replay(aggregate_id="t-1")
         assert [e.event_type for e in events] == [
-            "cal.artifact.attested", "cal.authorization", "cal.run.started", "cal.execution.completed",
+            "cal.artifact.attested", "cal.authorization", "cal.runtime.measured",
+            "cal.run.started", "cal.execution.completed",
             "cal.verification.completed", "cal.run_record", "cal.run.completed",
         ]
-        assert all(e.payload["input_hash"] == record.input_hash for e in events[1:])
+        assert all(e.payload["input_hash"] == record.input_hash for e in events[3:])
         assert all(e.payload["manifest_hash"] == manifest().manifest_hash for e in events)
         assert events[0].payload["artifact_hashes"].keys() == {"solver", "verifier", "policy", "configuration"}
         assert ledger.verify().valid
         assert engine.incomplete_runs() == ()
-        closure = ledger.verify_run_closure(events[2].payload["run_id"])
+        assert events[2].payload["file_hashes"].keys() == {"executor", "handler", "verifier"}
+        closure = ledger.verify_run_closure(events[3].payload["run_id"])
         assert closure.valid, closure.errors
         assert closure.task_id == "t-1"
         assert closure.input_hash == record.input_hash
@@ -96,8 +98,8 @@ def test_execution_failure_is_recorded_and_verification_abstains(tmp_path):
                             artifact_attestation=artifact_attestation(tmp_path))
         assert record.verification.verdict is Verdict.ABSTAIN
         assert [e.event_type for e in ledger.replay()] == [
-            "cal.artifact.attested", "cal.authorization", "cal.run.started",
-            "cal.execution.completed", "cal.verification.completed", "cal.run_record",
+            "cal.artifact.attested", "cal.authorization", "cal.runtime.measured",
+            "cal.run.started", "cal.execution.completed", "cal.verification.completed", "cal.run_record",
             "cal.run.completed",
         ]
 
@@ -264,3 +266,50 @@ def test_artifact_changed_after_admission_is_rejected_at_dispatch(tmp_path, monk
         assert ledger.replay()[-1].event_type == "cal.run.aborted"
         assert engine.incomplete_runs() == ()
     assert called == []
+
+
+
+def test_runtime_handler_substitution_is_rejected_before_dispatch(tmp_path, monkeypatch):
+    import pytest
+    called = []
+    executor = RegistryExecutor({"solve": lambda _: {"source": "approved"}})
+    with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
+        original_append = ledger.append
+        def substitute_after_start(**kwargs):
+            result = original_append(**kwargs)
+            if kwargs["event_type"] == "cal.run.started":
+                executor.handlers["solve"] = lambda _: called.append(True) or {"source": "substituted"}
+            return result
+        monkeypatch.setattr(ledger, "append", substitute_after_start)
+        engine = CALEngine(executor, ledger)
+        task = TaskSpec("t-11", "solve")
+        with pytest.raises(ValueError, match="measured runtime identity changed"):
+            engine.run(
+                task, PassingVerifier(), version_manifest=manifest(),
+                authorization_event=authorization(task),
+                artifact_attestation=artifact_attestation(tmp_path),
+            )
+        assert ledger.replay()[-1].event_type == "cal.run.aborted"
+        assert engine.incomplete_runs() == ()
+    assert called == []
+
+
+def test_runtime_measurement_binds_python_process_and_artifact_set(tmp_path):
+    with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
+        engine = CALEngine(
+            RegistryExecutor({"solve": lambda _: {"ok": True}}), ledger
+        )
+        task = TaskSpec("t-12", "solve")
+        engine.run(
+            task, PassingVerifier(), version_manifest=manifest(),
+            authorization_event=authorization(task),
+            artifact_attestation=artifact_attestation(tmp_path),
+        )
+        runtime_event = next(
+            event for event in ledger.replay()
+            if event.event_type == "cal.runtime.measured"
+        )
+        assert runtime_event.payload["artifact_attestation_hash"]
+        assert runtime_event.payload["runtime_facts"]["python_executable_sha256"]
+        assert runtime_event.payload["runtime_facts"]["process_id"] > 0
+        assert "path" not in runtime_event.payload["files"][0]
