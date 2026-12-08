@@ -9,7 +9,7 @@ from .governance import (
     AuthorizationDenied, AuthorizationEvent, AuthorizationGrant, AuthorizationService,
     OverrideAction, OverrideController, OverrideEvent, OverrideOutcome, VersionManifest,
 )
-from .ledger import EvidenceLedger, LedgerEvent, LedgerVerification, RunClosureVerification
+from .ledger import (\n    EvidenceLedger, LedgerEvent, LedgerVerification, ProcessClosureVerification,\n    RunClosureVerification,\n)
 from .runtime import RuntimeAttestation, RuntimeFileMeasurement, RuntimeVerification
 from .supervisor import (
     BundleFile, ExecutionBundle, ExecutionReceipt, StagedBundle, SupervisedProcessRunner,
@@ -23,7 +23,7 @@ __all__ = [
     "AuthorizationDenied", "AuthorizationEvent", "AuthorizationGrant", "AuthorizationService",
     "BundleFile", "CALEngine", "ExecutionBundle", "ExecutionReceipt", "ExecutionResult",
     "ExecutionStatus", "EvidenceLedger", "IncompleteRun", "InvalidTransition", "LedgerEvent",
-    "LedgerVerification", "LifecycleEvent", "OverrideAction", "OverrideController",
+    "LedgerVerification", "ProcessClosureVerification", "LifecycleEvent", "OverrideAction", "OverrideController",
     "OverrideEvent", "OverrideOutcome", "RegistryExecutor", "RetryPolicy", "RunClosureVerification",
     "RunRecord", "RuntimeAttestation", "RuntimeFileMeasurement", "RuntimeVerification",
     "StagedBundle", "SupervisedProcessRunner", "TaskLifecycle", "TaskSpec", "TaskState",

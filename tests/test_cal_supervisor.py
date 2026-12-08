@@ -103,3 +103,45 @@ def test_ledger_binds_staging_launch_and_completion(tmp_path):
         assert all(event.payload["run_id"] == "run-5" for event in events)
         assert events[-1].payload["stdout_sha256"] == receipt.stdout_sha256
         assert ledger.verify().valid
+
+
+
+def test_ledger_verifies_supervised_execution_closure(tmp_path):
+    bundle = ExecutionBundle.stage({"payload.txt": b"x"}, tmp_path / "bundles")
+    with EvidenceLedger(tmp_path / "ledger.sqlite") as ledger:
+        receipt = SupervisedProcessRunner(ledger=ledger).run(
+            bundle, [sys.executable, "-c", "print('closure')"],
+            task_id="task-closure", run_id="run-closure",
+        )
+        closure = ledger.verify_supervised_execution("run-closure")
+        assert closure.valid, closure.errors
+        assert closure.task_id == "task-closure"
+        assert closure.event_count == 3
+        assert receipt.bundle_verified_after
+
+
+def test_ledger_rejects_supervised_execution_with_missing_completion(tmp_path):
+    bundle = ExecutionBundle.stage({"payload.txt": b"x"}, tmp_path / "bundles")
+    with EvidenceLedger(tmp_path / "ledger.sqlite") as ledger:
+        ledger.append(
+            event_type="cal.bundle.staged", aggregate_id="task-open",
+            payload={"task_id": "task-open", "run_id": "run-open", **bundle.manifest},
+        )
+        closure = ledger.verify_supervised_execution("run-open")
+        assert not closure.valid
+        assert any("sequence mismatch" in error for error in closure.errors)
+
+
+def test_ledger_rejects_supervised_execution_after_bundle_mutation(tmp_path):
+    bundle = ExecutionBundle.stage({"payload.txt": b"x"}, tmp_path / "bundles")
+    with EvidenceLedger(tmp_path / "ledger.sqlite") as ledger:
+        receipt = SupervisedProcessRunner(ledger=ledger).run(
+            bundle, [sys.executable, "-c",
+                     "from pathlib import Path; Path('.').chmod(0o755); "
+                     "p=Path('payload.txt'); p.chmod(0o644); p.write_bytes(b'changed')"],
+            task_id="task-mutated", run_id="run-mutated",
+        )
+        assert not receipt.bundle_verified_after
+        closure = ledger.verify_supervised_execution("run-mutated")
+        assert not closure.valid
+        assert any("post-execution verification" in error for error in closure.errors)
