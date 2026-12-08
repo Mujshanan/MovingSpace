@@ -34,12 +34,14 @@ class StagedBundle:
     bundle_hash: str
     path: Path
     files: tuple[BundleFile, ...]
+    binding_hash: str | None = None
 
     @property
     def manifest(self) -> dict[str, Any]:
         return {
             "schema_version": _BUNDLE_SCHEMA,
             "bundle_hash": self.bundle_hash,
+            "binding_hash": self.binding_hash,
             "files": [
                 {"path": item.path, "sha256": item.sha256, "size_bytes": item.size_bytes}
                 for item in self.files
@@ -78,6 +80,7 @@ class StagedBundle:
             errors.append("staged bundle root is writable")
         calculated = content_hash({
             "schema_version": _BUNDLE_SCHEMA,
+            "binding_hash": self.binding_hash,
             "files": [
                 {"path": item.path, "sha256": item.sha256, "size_bytes": item.size_bytes}
                 for item in self.files
@@ -104,7 +107,7 @@ class ExecutionBundle:
         return normalised
 
     @classmethod
-    def create(cls, files: Mapping[str, bytes]) -> tuple[str, tuple[BundleFile, ...]]:
+    def create(cls, files: Mapping[str, bytes], *, binding_hash: str | None = None) -> tuple[str, tuple[BundleFile, ...]]:
         if not files:
             raise ValueError("execution bundle must contain at least one file")
         entries: list[BundleFile] = []
@@ -120,6 +123,7 @@ class ExecutionBundle:
         entries.sort(key=lambda item: item.path)
         bundle_hash = content_hash({
             "schema_version": _BUNDLE_SCHEMA,
+            "binding_hash": binding_hash,
             "files": [
                 {"path": item.path, "sha256": item.sha256, "size_bytes": item.size_bytes}
                 for item in entries
@@ -128,8 +132,8 @@ class ExecutionBundle:
         return bundle_hash, tuple(entries)
 
     @classmethod
-    def stage(cls, files: Mapping[str, bytes], root: str | Path) -> StagedBundle:
-        bundle_hash, entries = cls.create(files)
+    def stage(cls, files: Mapping[str, bytes], root: str | Path, *, binding_hash: str | None = None) -> StagedBundle:
+        bundle_hash, entries = cls.create(files, binding_hash=binding_hash)
         requested_root = Path(root)
         requested_root.mkdir(parents=True, exist_ok=True)
         if requested_root.is_symlink() or not requested_root.is_dir():
@@ -138,7 +142,7 @@ class ExecutionBundle:
         if destination_root.is_symlink() or not destination_root.is_dir():
             raise ValueError("staging root must be a regular directory")
         destination = destination_root / bundle_hash
-        bundle = StagedBundle(bundle_hash, destination, entries)
+        bundle = StagedBundle(bundle_hash, destination, entries, binding_hash)
         if destination.exists():
             errors = bundle.verify()
             if errors:
