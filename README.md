@@ -145,3 +145,15 @@ Private keys are never stored in the ledger or export.
 This release provides the external-anchor interface and receipt verification contract;
 it does not ship a production remote anchor service or trusted timestamp. See
 [CAL-011](docs/CAL_011_SIGNED_EVIDENCE_CHECKPOINTS.md).
+
+
+## CAL-012 — independent external anchor service
+
+CAL-012 adds a separately deployable filesystem-backed reference anchor service.
+It verifies complete signed evidence exports, enforces per-ledger monotonic history,
+rejects rollback and forks, retains portable recovery packages, and issues Ed25519
+receipts binding the ledger namespace, checkpoint and export digest. The HTTP client
+and service can be deployed separately from the source SQLite ledger. Run the service
+behind TLS and under separate administration; the local filesystem backend is not
+WORM and a production deployment still requires independent backups and storage/key
+protection. See [CAL-012 service and recovery](docs/CAL_012_INDEPENDENT_ANCHOR_SERVICE.md).
