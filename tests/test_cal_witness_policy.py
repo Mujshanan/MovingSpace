@@ -207,7 +207,7 @@ def test_same_policy_epoch_cannot_be_reused_for_a_fork():
         "project-A", 1, old_policy.policy_hash, signers, 3, "b" * 64
     )
     assert successor_a.policy_hash != successor_b.policy_hash
-    with pytest.raises(WitnessPolicyRejected, match="successor policy"):
+    with pytest.raises(WitnessPolicyRejected, match="transition payload"):
         # A transition signed for one successor cannot authorize another successor.
         transition = WitnessPolicyTransition.create(
             old_policy, successor_a, current_checkpoint_hash="b" * 64,
