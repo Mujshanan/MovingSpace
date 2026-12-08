@@ -155,6 +155,8 @@ class EvidenceLedger:
         manifest_hash: str | None = None,
         operation: str | None = None,
         authorization_event_hash: str | None = None,
+        artifact_attestation_hash: str | None = None,
+        artifact_hashes: Mapping[str, str] | None = None,
     ) -> LedgerEvent:
         """Persist a CAL RunRecord without mutating its source object."""
         from dataclasses import asdict
@@ -177,9 +179,32 @@ class EvidenceLedger:
         payload["input_hash"] = record.input_hash
         payload["operation"] = operation
         payload["authorization_event_hash"] = authorization_event_hash
+        payload["artifact_attestation_hash"] = artifact_attestation_hash
+        payload["artifact_hashes"] = dict(artifact_hashes or {})
         return self.append(
             event_type="cal.run_record",
             aggregate_id=record.task_id,
+            payload=payload,
+        )
+
+    def append_artifact_attestation(self, *, task_id: str, attestation: Any) -> LedgerEvent:
+        """Persist the verified content-addressed artifact set without local paths."""
+        payload = {
+            "manifest_hash": attestation.manifest_hash,
+            "attestation_hash": attestation.attestation_hash,
+            "artifacts": [
+                {
+                    "role": item.role,
+                    "sha256": item.sha256,
+                    "size_bytes": item.size_bytes,
+                }
+                for item in attestation.artifacts
+            ],
+            "artifact_hashes": attestation.artifact_hashes,
+        }
+        return self.append(
+            event_type="cal.artifact.attested",
+            aggregate_id=task_id,
             payload=payload,
         )
 
@@ -328,6 +353,31 @@ class EvidenceLedger:
         if not task_id or not input_hash or not manifest_hash:
             errors.append("run identity is missing task, input, or version-manifest binding")
 
+        artifact_attestation_hash = binding.get("artifact_attestation_hash")
+        artifact_hashes = binding.get("artifact_hashes")
+        artifact_events = [
+            event for event in self.replay()
+            if event.event_type == "cal.artifact.attested"
+            and event.payload.get("attestation_hash") == artifact_attestation_hash
+            and event.aggregate_id == task_id
+        ]
+        if not artifact_attestation_hash or len(artifact_events) != 1:
+            errors.append("exactly one matching artifact attestation event is required")
+        else:
+            artifact_event = artifact_events[0]
+            artifact_payload = dict(artifact_event.payload)
+            if artifact_event.sequence >= (start.sequence if start else 0):
+                errors.append("artifact attestation must precede run start")
+            if artifact_payload.get("manifest_hash") != manifest_hash:
+                errors.append("artifact attestation manifest does not match run manifest")
+            if artifact_payload.get("artifact_hashes") != artifact_hashes:
+                errors.append("artifact hashes do not match run identity")
+            if content_hash({
+                "manifest_hash": manifest_hash,
+                "artifacts": artifact_payload.get("artifacts"),
+            }) != artifact_attestation_hash:
+                errors.append("artifact attestation content hash is invalid")
+
         authorization_hash = binding.get("authorization_event_hash")
         authorization_events = [
             event for event in self.replay()
@@ -360,6 +410,7 @@ class EvidenceLedger:
                 for field in (
                     "run_id", "task_id", "operation", "input_hash",
                     "manifest_hash", "authorization_event_hash",
+                    "artifact_attestation_hash", "artifact_hashes",
                 ):
                     if event.payload.get(field) != binding.get(field):
                         errors.append(f"{event.event_type} has inconsistent {field}")
@@ -373,6 +424,8 @@ class EvidenceLedger:
                     or record.get("input_hash") != input_hash
                     or record.get("run_id") != run_id
                     or record.get("manifest_hash") != manifest_hash
+                    or record.get("artifact_attestation_hash") != artifact_attestation_hash
+                    or record.get("artifact_hashes") != artifact_hashes
                 ):
                     errors.append("RunRecord identity does not match run-start identity")
                 record_execution = dict(record.get("execution") or {})
