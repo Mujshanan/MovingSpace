@@ -228,3 +228,25 @@ def test_checkpoint_progression_rejects_non_extending_or_tampered_history(tmp_pa
     non_extension[0]["event_hash"] = "e" * 64
     with pytest.raises(WitnessRejected):
         verify_checkpoint_progression(first.to_dict(), second.to_dict(), non_extension)
+
+
+def test_unchanged_checkpoint_still_requires_valid_event_history(tmp_path):
+    cal_signer = Ed25519Signer.generate()
+    with EvidenceLedger(tmp_path / "ledger.sqlite") as ledger:
+        ledger.append(event_type="one", aggregate_id="a", payload={"n": 1})
+        checkpoint = _checkpoint(ledger, cal_signer)
+        events = [
+            {
+                "sequence": item.sequence,
+                "event_type": item.event_type,
+                "aggregate_id": item.aggregate_id,
+                "payload": dict(item.payload),
+                "previous_hash": item.previous_hash,
+                "event_hash": item.event_hash,
+            }
+            for item in ledger.replay()
+        ]
+    altered = json.loads(json.dumps(events))
+    altered[0]["payload"]["n"] = 99
+    with pytest.raises(WitnessRejected, match="hash mismatch"):
+        verify_checkpoint_progression(checkpoint.to_dict(), checkpoint.to_dict(), altered)
