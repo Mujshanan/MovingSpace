@@ -86,12 +86,9 @@ class RuntimeAttestation:
         if not artifact_attestation_hash.strip():
             raise ValueError("artifact_attestation_hash must not be empty")
         handler = getattr(executor, "handlers", {}).get(operation)
-        if handler is None:
-            raise ValueError(f"no registered handler for operation '{operation}'")
-        runtime_files = [
-            cls._file_measurement("executor", type(executor)),
-            cls._file_measurement("handler", handler),
-        ]
+        runtime_files = [cls._file_measurement("executor", type(executor))]
+        if handler is not None:
+            runtime_files.append(cls._file_measurement("handler", handler))
         if verifier is not None:
             runtime_files.append(cls._file_measurement("verifier", verifier))
         executable = Path(sys.executable).resolve()
@@ -109,6 +106,7 @@ class RuntimeAttestation:
             "process_id": os.getpid(),
             "executor_type": f"{type(executor).__module__}.{type(executor).__qualname__}",
             "operation": operation,
+            "handler_registered": handler is not None,
             "verifier_type": (
                 f"{type(verifier).__module__}.{type(verifier).__qualname__}"
                 if verifier is not None else None
