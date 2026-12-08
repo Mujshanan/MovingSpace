@@ -3,6 +3,7 @@ import json
 import pytest
 
 from cal import (
+    AnchorHTTPClient, AnchorRejected, AnchorStore,
     Ed25519Signer, EvidenceExport, EvidenceLedger, LedgerCheckpoint,
     RollbackDetected, verify_recovery_export,
 )
