@@ -236,12 +236,10 @@ def verify_multi_provider_recovery_export(
     trusted_signing_keys: Mapping[str, bytes],
     revoked_signing_key_ids: frozenset[str] = frozenset(),
     previous_checkpoint: Mapping[str, Any] | None = None,
+    bootstrap: bool = False,
 ) -> dict[str, Any]:
-    """Verify the complete export against the providers' retained latest quorum head.
+    """Verify recovery with trusted-prefix continuity, or explicit first-time bootstrap."""
 
-    The provider stores are the persistent witness-state authorities. An optional
-    previously accepted checkpoint adds an explicit client-side progression check.
-    """
     try:
         decoded = raw_export.decode("utf-8")
         document = json.loads(decoded)
@@ -277,6 +275,15 @@ def verify_multi_provider_recovery_export(
             "recovery export is not the latest checkpoint retained by the provider quorum"
         )
 
+    if not isinstance(bootstrap, bool):
+        raise RollbackDetected("bootstrap must be an explicit boolean")
+    if bootstrap and previous_checkpoint is not None:
+        raise RollbackDetected("bootstrap and previous_checkpoint are mutually exclusive")
+    if previous_checkpoint is None and not bootstrap:
+        raise RollbackDetected(
+            "strict recovery requires a previously trusted checkpoint; "
+            "use explicit bootstrap only for first-time enrollment"
+        )
     if previous_checkpoint is not None:
         try:
             previous_sequence = previous_checkpoint.get("head_sequence")
@@ -287,6 +294,9 @@ def verify_multi_provider_recovery_export(
                 or previous_sequence > len(document["events"])
             ):
                 raise WitnessRejected("previous checkpoint sequence is outside the exported history")
+            # A currently revoked signer cannot authorize the continuity root.
+            if previous_checkpoint.get("key_id") in revoked_signing_key_ids:
+                raise WitnessRejected("previous checkpoint signer is revoked or suspended")
             # Verify the prior checkpoint as a real, signed historical prefix, not
             # merely as caller-supplied sequence/head fields. This also replays the
             # CAL signing-key rotation lineage up to that checkpoint.
@@ -311,7 +321,12 @@ def verify_multi_provider_recovery_export(
         except (WitnessRejected, KeyError, TypeError, ValueError) as exc:
             raise RollbackDetected(f"recovery checkpoint progression rejected: {exc}") from exc
     else:
-        progression = None
+        progression = {
+            "status": "BOOTSTRAP",
+            "extension_verified": False,
+            "previous_checkpoint_hash": None,
+            "current_checkpoint_hash": checkpoint.checkpoint_hash,
+        }
 
     bundle: WitnessBundle = latest["witness_bundle"]
     witness_check = verify_witness_bundle(
@@ -338,6 +353,7 @@ def restore_multi_provider_evidence_export(
     trusted_signing_keys: Mapping[str, bytes],
     revoked_signing_key_ids: frozenset[str] = frozenset(),
     previous_checkpoint: Mapping[str, Any] | None = None,
+    bootstrap: bool = False,
 ) -> MultiProviderEvidenceRecoveryResult:
     """Quorum-verify and atomically reconstruct a fresh SQLite evidence ledger."""
     accepted = verify_multi_provider_recovery_export(
@@ -346,6 +362,7 @@ def restore_multi_provider_evidence_export(
         trusted_signing_keys=trusted_signing_keys,
         revoked_signing_key_ids=revoked_signing_key_ids,
         previous_checkpoint=previous_checkpoint,
+        bootstrap=bootstrap,
     )
     target = Path(destination)
     target.parent.mkdir(parents=True, exist_ok=True)
