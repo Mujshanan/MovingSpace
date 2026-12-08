@@ -1,5 +1,5 @@
 from cal import (
-    AuthorizationGrant, AuthorizationService, CALEngine, EvidenceLedger,
+    ArtifactAttestation, AuthorizationGrant, AuthorizationService, CALEngine, EvidenceLedger,
     ExecutionStatus, RegistryExecutor, TaskSpec, Verdict, VerificationResult,
     VersionManifest,
 )
@@ -24,6 +24,17 @@ class RaisingVerifier:
 
 def manifest():
     return VersionManifest("c1", "t1", "m1", "s1", "p1", "v1")
+
+
+
+def artifact_attestation(tmp_path, version=None):
+    version = version or manifest()
+    files = {}
+    for role in ("solver", "verifier", "policy", "configuration"):
+        path = tmp_path / f"{role}.artifact"
+        path.write_bytes(f"{role}-artifact-v1".encode())
+        files[role] = path
+    return ArtifactAttestation.create(version, files)
 
 
 def authorization(task):
@@ -57,14 +68,16 @@ def test_success_persists_bound_start_execution_verification_and_terminal(tmp_pa
         record = engine.run(
             task, PassingVerifier(), version_manifest=manifest(),
             authorization_event=authorization(task),
+            artifact_attestation=artifact_attestation(tmp_path),
         )
         events = ledger.replay(aggregate_id="t-1")
         assert [e.event_type for e in events] == [
-            "cal.authorization", "cal.run.started", "cal.execution.completed",
+            "cal.artifact.attested", "cal.authorization", "cal.run.started", "cal.execution.completed",
             "cal.verification.completed", "cal.run_record", "cal.run.completed",
         ]
         assert all(e.payload["input_hash"] == record.input_hash for e in events)
         assert all(e.payload["manifest_hash"] == manifest().manifest_hash for e in events)
+        assert events[0].payload["artifact_hashes"].keys() == {"solver", "verifier", "policy", "configuration"}
         assert ledger.verify().valid
         assert engine.incomplete_runs() == ()
         closure = ledger.verify_run_closure(events[1].payload["run_id"])
@@ -79,7 +92,8 @@ def test_execution_failure_is_recorded_and_verification_abstains(tmp_path):
         engine = CALEngine(RegistryExecutor({}), ledger)
         task = TaskSpec("t-2", "missing")
         record = engine.run(task, PassingVerifier(), version_manifest=manifest(),
-                            authorization_event=authorization(task))
+                            authorization_event=authorization(task),
+                            artifact_attestation=artifact_attestation(tmp_path))
         assert record.verification.verdict is Verdict.ABSTAIN
         assert [e.event_type for e in ledger.replay()] == [
             "cal.authorization", "cal.run.started", "cal.execution.completed",
@@ -92,7 +106,8 @@ def test_verifier_exception_is_persisted_as_abstain(tmp_path):
         engine = CALEngine(RegistryExecutor({"solve": lambda _: {"ok": True}}), ledger)
         task = TaskSpec("t-3", "solve")
         record = engine.run(task, RaisingVerifier(), version_manifest=manifest(),
-                            authorization_event=authorization(task))
+                            authorization_event=authorization(task),
+                       artifact_attestation=artifact_attestation(tmp_path))
         assert record.verification.verdict is Verdict.ABSTAIN
         assert ledger.replay()[-1].event_type == "cal.run.completed"
 
@@ -161,12 +176,14 @@ def test_ledger_backed_run_rejects_missing_or_mismatched_authorization(tmp_path)
         engine = CALEngine(RegistryExecutor({"solve": lambda _: called.append(True) or {}}), ledger)
         task = TaskSpec("t-7", "solve")
         import pytest
-        with pytest.raises(ValueError, match="authorization_event"):
-            engine.run(task, PassingVerifier(), version_manifest=manifest())
+        with pytest.raises(ValueError, match="artifact_attestation"):
+            engine.run(task, PassingVerifier(), version_manifest=manifest(),
+                       authorization_event=authorization(task))
         wrong_task = TaskSpec("different-task", "solve")
         with pytest.raises(ValueError, match="task_id"):
             engine.run(task, PassingVerifier(), version_manifest=manifest(),
-                       authorization_event=authorization(wrong_task))
+                       authorization_event=authorization(wrong_task),
+                       artifact_attestation=artifact_attestation(tmp_path))
     assert called == []
 
 
@@ -184,3 +201,33 @@ def test_run_closure_rejects_unbound_manifest_or_missing_authorization(tmp_path)
         assert not closure.valid
         assert any("version-manifest" in error for error in closure.errors)
         assert any("authorization event" in error for error in closure.errors)
+
+
+def test_artifact_tampering_is_rejected_before_adapter_dispatch(tmp_path):
+    import pytest
+    called = []
+    version = manifest()
+    attestation = artifact_attestation(tmp_path, version)
+    (tmp_path / "solver.artifact").write_bytes(b"changed solver bytes")
+    with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
+        engine = CALEngine(
+            RegistryExecutor({"solve": lambda _: called.append(True) or {"ok": True}}),
+            ledger,
+        )
+        task = TaskSpec("t-9", "solve")
+        with pytest.raises(ValueError, match="artifact attestation rejected"):
+            engine.run(
+                task, PassingVerifier(), version_manifest=version,
+                authorization_event=authorization(task),
+                artifact_attestation=attestation,
+            )
+    assert called == []
+
+
+def test_artifact_attestation_requires_all_four_roles(tmp_path):
+    import pytest
+    version = manifest()
+    solver = tmp_path / "solver"
+    solver.write_bytes(b"solver")
+    with pytest.raises(ValueError, match="artifact roles mismatch"):
+        ArtifactAttestation.create(version, {"solver": solver})
