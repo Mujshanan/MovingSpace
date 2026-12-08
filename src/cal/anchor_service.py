@@ -24,7 +24,7 @@ from typing import Any, Mapping
 from .anchoring import (
     Ed25519Signer, EvidenceExport, _b64, _key_id, _verify_signature,
 )
-from .contracts import canonical_json, content_hash
+from .contracts import canonical_json
 
 _LEDGER_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 _HASH = re.compile(r"^[0-9a-f]{64}$")
