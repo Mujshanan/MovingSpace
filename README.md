@@ -68,3 +68,17 @@ ruff check src/cal tests
 ```
 
 See [CAL-001 architecture](docs/CAL_001_CORE_ARCHITECTURE.md), [CAL-002 lifecycle](docs/CAL_002_TASK_LIFECYCLE.md), [CAL-003 authorization and overrides](docs/CAL_003_AUTHORIZATION_OVERRIDES.md), and [CAL-004 durable evidence ledger](docs/CAL_004_DURABLE_EVIDENCE_LEDGER.md) for contracts, acceptance criteria and explicit non-goals. Tessera is the downstream engineering workspace and user-facing orchestration platform.
+
+
+## CAL-005 — execution-to-evidence integration
+
+CALEngine can now accept an optional `EvidenceLedger`. When configured, it commits a
+run-start marker before adapter dispatch, records execution and verification outcomes,
+persists the RunRecord with its run ID and optional version-manifest hash, and writes a
+terminal marker. Open attempts are discoverable after restart through
+`CALEngine.incomplete_runs()`. Ledger write failures are surfaced; a failed start write
+prevents dispatch, while a later failure leaves a detectable incomplete attempt.
+
+This is a local SQLite evidence trail, not a distributed transaction with external
+solver side effects or a WORM/signature-backed audit system. See
+`docs/CAL_005_EXECUTION_EVIDENCE_INTEGRATION.md` for the protocol and limitations.
