@@ -43,6 +43,8 @@ class RuntimeAttestation:
     @staticmethod
     def _file_measurement(role: str, target: Any) -> RuntimeFileMeasurement:
         function = target
+        if not inspect.isclass(function) and hasattr(target, "verify"):
+            function = target.verify
         if inspect.isclass(function):
             module_name = getattr(function, "__module__", None)
             code = None
