@@ -4,8 +4,8 @@ from .contracts import (
     ExecutionStatus,
     RunRecord,
     TaskSpec,
-    VerificationResult,
     Verdict,
+    VerificationResult,
     content_hash,
 )
 from .engine import CALEngine, RegistryExecutor, Verifier
@@ -17,9 +17,9 @@ __all__ = [
     "RegistryExecutor",
     "RunRecord",
     "TaskSpec",
+    "Verdict",
     "VerificationResult",
     "Verifier",
-    "Verdict",
     "content_hash",
 ]
 
