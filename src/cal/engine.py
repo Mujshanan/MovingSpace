@@ -1,8 +1,8 @@
 """Small deterministic CAL orchestration kernel; adapters remain explicit."""
 from __future__ import annotations
 
+import collections.abc
 import json
-from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -17,13 +17,20 @@ from .contracts import (
 )
 
 
-Handler = Callable[[Mapping[str, Any]], Mapping[str, Any]]
+Handler = collections.abc.Callable[
+    [collections.abc.Mapping[str, Any]],
+    collections.abc.Mapping[str, Any],
+]
 
 
 class Verifier(Protocol):
     verifier_id: str
 
-    def verify(self, task: TaskSpec, output: Mapping[str, Any]) -> VerificationResult: ...
+    def verify(
+        self,
+        task: TaskSpec,
+        output: collections.abc.Mapping[str, Any],
+    ) -> VerificationResult: ...
 
 
 @dataclass(slots=True)
@@ -42,7 +49,7 @@ class RegistryExecutor:
             )
         try:
             output = handler(task.inputs)
-            if not isinstance(output, Mapping):
+            if not isinstance(output, collections.abc.Mapping):
                 raise TypeError("operation handler must return a mapping")
             content_hash(dict(output))
             detached = json.loads(json.dumps(dict(output), allow_nan=False))
