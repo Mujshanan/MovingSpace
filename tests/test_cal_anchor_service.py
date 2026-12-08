@@ -1,12 +1,18 @@
+import base64
 import json
+from http.client import HTTPConnection
+from http.server import ThreadingHTTPServer
+from threading import Thread
 
 import pytest
 
 from cal import (
     AnchorHTTPClient, AnchorRejected, AnchorStore, restore_evidence_export,
     Ed25519Signer, EvidenceExport, EvidenceLedger, LedgerCheckpoint,
-    RollbackDetected, verify_recovery_export,
+    RollbackDetected, serve_anchor_store, verify_recovery_export,
 )
+from cal.anchor_service import make_anchor_handler
+from cal.contracts import canonical_json
 
 
 def trusted(signer):
@@ -262,5 +268,63 @@ def test_recovery_refuses_existing_destination_before_mutation(tmp_path):
                 export, destination, Client(), trusted_signing_keys=trusted(signer)
             )
         assert destination.read_text() == "preserve me"
+    finally:
+        store.close()
+
+
+def test_http_anchor_service_authenticates_and_serves_persisted_receipts(tmp_path):
+    ledger_signer, provider = Ed25519Signer.generate(), Ed25519Signer.generate()
+    store = AnchorStore(tmp_path / "anchor.sqlite", provider_id="anchor-a", signer=provider)
+    with EvidenceLedger(tmp_path / "ledger.sqlite") as ledger:
+        ledger.append(event_type="one", aggregate_id="x", payload={"v": 1})
+        export, checkpoint = make_export(ledger, ledger_signer)
+    server = ThreadingHTTPServer(
+        ("127.0.0.1", 0),
+        make_anchor_handler(
+            store, trusted_signing_keys=trusted(ledger_signer), bearer_token="test-secret"
+        ),
+    )
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        connection = HTTPConnection("127.0.0.1", server.server_port, timeout=3)
+        connection.request("GET", "/v1/latest")
+        unauthorized = connection.getresponse()
+        assert unauthorized.status == 401
+        unauthorized.read()
+
+        body = canonical_json({
+            "evidence_export_b64": base64.b64encode(export).decode("ascii")
+        })
+        connection.request(
+            "POST", "/v1/checkpoints", body=body,
+            headers={"Authorization": "Bearer test-secret", "Content-Type": "application/json"},
+        )
+        published = connection.getresponse()
+        assert published.status == 200
+        response = json.loads(published.read())
+        assert response["checkpoint"]["checkpoint_hash"] == checkpoint.checkpoint_hash
+
+        connection.request("GET", "/v1/latest", headers={"Authorization": "Bearer test-secret"})
+        latest = connection.getresponse()
+        assert latest.status == 200
+        assert json.loads(latest.read())["receipt"] == response["receipt"]
+        connection.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=3)
+        store.close()
+
+
+def test_anchor_server_rejects_public_wildcard_bind(tmp_path):
+    signer = Ed25519Signer.generate()
+    store = AnchorStore(tmp_path / "anchor.sqlite", provider_id="anchor-a", signer=signer)
+    try:
+        with pytest.raises(ValueError, match="loopback/private"):
+            serve_anchor_store(
+                store, host="0.0.0.0", port=0,
+                trusted_signing_keys=trusted(signer), bearer_token="token",
+            )
     finally:
         store.close()
