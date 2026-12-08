@@ -113,7 +113,13 @@ def test_fail_cannot_be_overridden_into_dispatch(context):
 
 
 def test_override_requires_explicit_action_scope(context):
-    manifest, auth = context
+    manifest, _ = context
+    limited_grant = AuthorizationGrant(
+        principal_id="engineer-17",
+        operations=frozenset({"solve"}),
+        scopes=frozenset({"dispatch"}),
+    )
+    auth = AuthorizationService({"engineer-17": limited_grant})
     controller = OverrideController(auth)
     with pytest.raises(AuthorizationDenied):
         controller.apply(
