@@ -106,8 +106,9 @@ class TaskLifecycle:
         reason: str,
         *,
         details: dict[str, Any] | None = None,
+        allow_terminal_source: bool = False,
     ) -> None:
-        if self.is_terminal:
+        if self.is_terminal and not allow_terminal_source:
             raise InvalidTransition(f"task is terminal in state {self.state.value}")
         event = LifecycleEvent(
             sequence=len(self._events),
@@ -162,7 +163,7 @@ class TaskLifecycle:
         """Record failure; queue a retry only for declared idempotent/retryable adapters."""
         if self.state is not TaskState.RUNNING:
             raise InvalidTransition("only RUNNING tasks can fail")
-        if not error_code.strip():
+        if not isinstance(error_code, str) or not error_code.strip():
             raise ValueError("error_code must not be empty")
         retry = (
             adapter.idempotent
@@ -179,6 +180,7 @@ class TaskLifecycle:
                 TaskState.QUEUED,
                 "Retry authorized by adapter declaration and retry policy.",
                 details={"after_attempt": self.attempt},
+                allow_terminal_source=True,
             )
         return retry
 
