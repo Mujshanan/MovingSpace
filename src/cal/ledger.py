@@ -376,6 +376,8 @@ class EvidenceLedger:
             event for event in self.replay()
             if event.payload.get("run_id") == run_id
         ]
+        process_types = {"cal.bundle.staged", "cal.process.started", "cal.process.completed"}
+        core_events = [event for event in run_events if event.event_type not in process_types]
         expected_types = [
             "cal.run.started",
             "cal.execution.completed",
@@ -383,12 +385,31 @@ class EvidenceLedger:
             "cal.run_record",
             "cal.run.completed",
         ]
-        actual_types = [event.event_type for event in run_events]
+        actual_types = [event.event_type for event in core_events]
         if actual_types != expected_types:
+            errors.append(f"run event sequence mismatch: expected {expected_types}, found {actual_types}")
+        actual_process_types = [event.event_type for event in run_events if event.event_type in process_types]
+        start = core_events[0] if core_events else None
+        supervised_bundle_hash = start.payload.get("supervised_bundle_hash") if start else None
+        expected_process_types = [
+            "cal.bundle.staged", "cal.process.started", "cal.process.completed"
+        ] if supervised_bundle_hash else []
+        if actual_process_types != expected_process_types:
             errors.append(
-                f"run event sequence mismatch: expected {expected_types}, found {actual_types}"
+                f"supervised process event sequence mismatch: expected {expected_process_types}, found {actual_process_types}"
             )
-        start = run_events[0] if run_events else None
+        if supervised_bundle_hash and len(actual_process_types) == 3:
+            process_events = [event for event in run_events if event.event_type in process_types]
+            if not (
+                core_events[0].sequence < process_events[0].sequence
+                < process_events[1].sequence < process_events[2].sequence
+                < core_events[1].sequence
+            ):
+                errors.append("supervised process evidence must follow run start and precede execution completion")
+            process_closure = self.verify_supervised_execution(run_id)
+            if not process_closure.valid:
+                errors.extend(f"supervised process closure: {error}" for error in process_closure.errors)
+        start = core_events[0] if core_events else None
         binding = dict(start.payload) if start else {}
         task_id = binding.get("task_id")
         input_hash = binding.get("input_hash")
@@ -483,14 +504,16 @@ class EvidenceLedger:
                     "manifest_hash", "authorization_event_hash",
                     "artifact_attestation_hash", "artifact_hashes",
                     "runtime_bundle_hash", "runtime_file_hashes",
+                    "supervised_bundle_hash", "supervised_entrypoint",
+                    "supervised_entrypoint_sha256",
                 ):
                     if event.payload.get(field) != binding.get(field):
                         errors.append(f"{event.event_type} has inconsistent {field}")
-            if len(run_events) == 5:
-                execution = dict(run_events[1].payload)
-                verification = dict(run_events[2].payload)
-                record = dict(run_events[3].payload)
-                terminal = dict(run_events[4].payload)
+            if len(core_events) == 5:
+                execution = dict(core_events[1].payload)
+                verification = dict(core_events[2].payload)
+                record = dict(core_events[3].payload)
+                terminal = dict(core_events[4].payload)
                 if (
                     record.get("task_id") != task_id
                     or record.get("input_hash") != input_hash
@@ -508,6 +531,12 @@ class EvidenceLedger:
                     errors.append("RunRecord execution status does not match execution event")
                 if record.get("output_hash") != execution.get("output_hash"):
                     errors.append("RunRecord output hash does not match execution event")
+                for field in (
+                    "supervised_process_receipt_hash", "supervised_bundle_hash",
+                    "supervised_entrypoint_sha256",
+                ):
+                    if record.get(field) != execution.get(field):
+                        errors.append(f"RunRecord {field} does not match execution event")
                 if record_verification.get("verdict") != verification.get("verdict"):
                     errors.append("RunRecord verdict does not match verification event")
                 if terminal.get("verdict") != verification.get("verdict"):
@@ -573,6 +602,13 @@ class EvidenceLedger:
                 errors.append("staged bundle manifest hash is invalid")
             if started.get("bundle_hash") != bundle_hash or completed.get("bundle_hash") != bundle_hash:
                 errors.append("process evidence bundle hash does not match staged manifest")
+            if staged.get("binding_hash") != started.get("artifact_attestation_hash"):
+                errors.append("staged bundle is not bound to the artifact attestation")
+            entrypoint = started.get("supervised_entrypoint")
+            entrypoint_digest = started.get("supervised_entrypoint_sha256")
+            file_entries = {item.get("path"): item for item in files if isinstance(item, dict)}
+            if entrypoint not in file_entries or file_entries.get(entrypoint, {}).get("sha256") != entrypoint_digest:
+                errors.append("supervised entrypoint digest does not match staged artifact")
             for field in ("executable_sha256", "argv_hash", "process_id"):
                 if started.get(field) != completed.get(field):
                     errors.append(f"process completion {field} does not match launch evidence")
