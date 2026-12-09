@@ -210,3 +210,19 @@ a previously trusted CAL checkpoint by default. First-time enrollment must expli
 set `bootstrap=True` and is reported as `BOOTSTRAP`, not continuity-verified recovery.
 Policy persistence and activation remain deployment obligations. This is not consensus,
 BFT, WORM storage, proof of provider independence, or guaranteed availability.
+
+
+### CAL-016 — durable witness-policy activation
+
+CAL-016 adds a separate SQLite-backed WitnessPolicyStore for the CAL-015 witness-policy epoch protocol.
+
+- Genesis installation requires explicit bootstrap=True; it is an out-of-band trust decision, not automatic recovery.
+- A new policy is accepted only after CAL-015 dual-quorum signature verification and an atomic transaction confirming that it extends the currently active policy by exactly one epoch.
+- Accepted and active policy are distinct. The old active policy remains in force until the new policy receives threshold-signed acknowledgements bound to one activation ID, epoch and policy digest.
+- Pending acknowledgements and activation state survive application restart. A partial provider response leaves the previous policy active and permits the same activation attempt to resume.
+- The local policy event history is canonical, hash-chained and append-only under ordinary SQLite operations. Exported histories can be cryptographically verified and restored into a new database using an externally trusted genesis policy and per-epoch provider key pins.
+- Key rotation is explicit per policy digest. Recovery requires the trust-pin map for each historical policy epoch; removing a key from that map causes signatures made by it to fail verification.
+
+The store uses SQLite transactions, WAL and synchronous commits for local crash consistency. It is not WORM storage: a privileged actor able to replace the database, disable triggers and rewrite the complete history is outside the local tamper-evidence guarantee. Retain exported histories and trust pins independently.
+
+The activation threshold is a local governance rule backed by provider signatures. CAL does not yet install policy remotely or perform a distributed atomic commit across provider services. Operators/integrations must deliver the exact policy and activation ID to providers and collect their signed acknowledgements. This is not distributed consensus, BFT, proof of provider independence, trusted timestamping, or guaranteed availability.
