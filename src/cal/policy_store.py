@@ -218,6 +218,8 @@ def _apply_event(state: dict[str, Any], event_type: str, payload: Mapping[str, A
             or command.get("policy_digest") != accepted.digest
             or provider not in accepted.providers
             or command.get("key_id") != accepted.providers.get(provider)
+            or command.get("policy") != accepted.payload()
+            or command.get("transition") != state["accepted_transition"]
             or not isinstance(command.get("command_digest"), str)
         ):
             raise PolicyStoreRejected("provider command identity or policy mismatch")
