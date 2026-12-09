@@ -257,7 +257,7 @@ def run_pedat_v04a_benchmark(
     consistency = []
     finest = derivative_approximations[-1]
     for derivative in derivative_approximations:
-        consistency.append(_energy_norm_between_p1(nodes, derivative, finest))
+        consistency.append(_energy_norm_of_p1_difference(nodes, derivative, finest))
 
     return PEDATBenchmarkResult(
         elements=elements,
