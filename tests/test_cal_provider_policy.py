@@ -7,6 +7,7 @@ from cal import (
     ProviderPolicyCommand,
     ProviderPolicyCoordinator,
     ProviderPolicyReceipt,
+    verify_provider_command,
     WitnessPolicy,
     WitnessPolicyStore,
     create_activation_ack,
@@ -81,6 +82,11 @@ def test_provider_commands_are_durable_stable_and_bound_to_policy(tmp_path):
         assert [c.command_digest for c in first] == [c.command_digest for c in second]
         assert all(c.activation_id == activation_id for c in first)
         assert all(c.policy_digest == policy1.digest for c in first)
+        for command in first:
+            assert verify_provider_command(
+                command, previous_policy=policy0, provider_id=command.provider_id,
+                trusted_old_keys=pins(old), trusted_new_keys=pins(new),
+            ).digest == policy1.digest
         assert coordinator.status()["issued_commands"] == 3
         assert store.status()["provider_commands"] == 3
         store.close()
