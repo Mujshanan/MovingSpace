@@ -1,12 +1,8 @@
 from __future__ import annotations
 
-import sqlite3
-from dataclasses import replace
-
 import pytest
 
 from cal import Ed25519Signer, ProviderPolicyCommand, WitnessPolicy, create_policy_transition
-from cal.policy_store import PolicyStoreRejected
 from cal.provider_backup import (
     ProviderBackupRejected,
     create_provider_backup,
