@@ -364,10 +364,13 @@ class WitnessPolicyStore:
                 raise PolicyStoreRejected("policy store has no trusted genesis policy")
             if state["pending"] is not None or state["accepted"].digest != state["active"].digest:
                 raise PolicyStoreRejected("cannot accept a new epoch while activation is incomplete")
-            verify_policy_transition(
-                transition, previous=previous,
-                trusted_old_keys=trusted_old_keys, trusted_new_keys=trusted_new_keys,
-            )
+            try:
+                verify_policy_transition(
+                    transition, previous=previous,
+                    trusted_old_keys=trusted_old_keys, trusted_new_keys=trusted_new_keys,
+                )
+            except PolicyRejected as exc:
+                raise PolicyStoreRejected(f"policy transition rejected: {exc}") from exc
             self._append_locked("POLICY_ACCEPTED", {
                 "transition": transition.to_dict(),
                 "policy_digest": transition.policy.digest,
@@ -440,6 +443,16 @@ class WitnessPolicyStore:
             })
             return policy
         return self._transaction(operation)
+
+    def get_accepted_policy(self) -> WitnessPolicy | None:
+        """Return the latest accepted policy, which may still be inactive."""
+        _, state, _ = self._events_and_state()
+        return state["accepted"]
+
+    def get_active_policy(self) -> WitnessPolicy | None:
+        """Return only the policy whose activation threshold was durably finalized."""
+        _, state, _ = self._events_and_state()
+        return state["active"]
 
     def status(self) -> dict[str, Any]:
         """Return the structurally verified durable state; pending means old policy remains active."""
