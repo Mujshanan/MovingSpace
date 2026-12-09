@@ -87,15 +87,15 @@
 - `ExternalExecutionAdmission(authorization: AuthorizationService, verifier_registry: ExternalVerifierRegistry, artifact_resolver: ArtifactResolver, ledger: EvidenceLedger)`.
 - `admit(request: ExternalExecutionRequest, result: ExternalExecutionResult) -> ExternalAdmissionDecision`.
 - Validate exact request/result identity and digests before resolving artifacts.
-- Require the result to bind the exact request digest, execution ID and all requested outputs.
-- Use CAL authorization action `external_execution.admit` and project-scoped authorization scope `project:<project_id>`; operation and request input digest are bound into the authorization event.
+- Require the result to bind the exact request digest and execution ID. A SUCCEEDED result must include every requested output; a FAILED execution may omit outputs and produces ABSTAIN without verifier calls.
+- Use `AuthorizationService` operation `external_execution.admit`, action `admit_external_execution`, and exact scope `project:<project_id>:operation:<request.operation>` so the existing grant checks bind admission to both project and underlying operation.
 - Resolve and independently hash every declared input and requested output artifact; check byte lengths.
 - Call exactly one selected independent verifier for each requested output.
 - Aggregate verdict deterministically: any valid verifier FAIL gives FAIL; otherwise any missing/invalid/unavailable assurance gives ABSTAIN; PASS only when every requested output returns a valid PASS.
 - Resolver/verifier exceptions are bounded and converted to ABSTAIN; authorization denial and identity substitution raise `AdmissionRejected`.
 - This class must not import or invoke `RegistryExecutor`, `CALEngine.run()` or any solver adapter.
 
-- [ ] Write tests using real deterministic test verifiers and a byte-backed resolver for valid PASS, valid FAIL, missing verifier, verifier ABSTAIN, verifier exception, unresolved artifact, hash mismatch, byte-length mismatch, request/result substitution, revision substitution, authorization denial and empty/extra outputs.
+- [ ] Write tests using real deterministic test verifiers and a byte-backed resolver for valid PASS, valid FAIL, missing verifier, verifier ABSTAIN, verifier exception, unresolved artifact, hash mismatch, byte-length mismatch, request/result substitution, revision substitution, authorization denial, empty/extra outputs, and FAILED execution producing ABSTAIN without verifier calls.
 - [ ] Add a sentinel executor/handler test proving admission never dispatches an executor.
 - [ ] Run: `python -m pytest tests/test_cal_external_admission.py -q`
 - [ ] Expected: tests fail because the admission service does not yet exist.
@@ -114,11 +114,11 @@
 - Persist ordered generic ledger events using `EvidenceLedger.append()`: `cal.external.request`, `cal.external.authorization`, one `cal.external.output.verified` per requested output, and `cal.external.decision`.
 - Each event binds request ID, execution ID, request/result digests and decision ID as applicable.
 - `verify_external_admission_closure(ledger: EvidenceLedger, decision_id: str) -> ExternalAdmissionClosureVerification` checks global `ledger.verify()`, exact event cardinality/order, matching IDs/digests, output coverage, verifier identity and verdict aggregation.
-- Idempotency scans `ledger.replay()`: same request ID and same canonical request/result digests returns the existing decision; same request ID with changed content raises `AdmissionRejected`.
+- Idempotency scans `ledger.replay()`: same request ID and same canonical request/result digests returns the existing decision; same request ID with changed content raises `AdmissionRejected`. An execution ID reused under a different request ID with different content is also rejected.
 - An incomplete prior event sequence is detected and is never silently treated as a successful prior decision or overwritten by a retry.
 - Ledger append failure is surfaced; no durable decision object is returned unless the complete closure is present and verifies.
 
-- [ ] Write tests for event order, full closure verification, tampered/missing/duplicate/reordered/mismatched events, global ledger corruption, exact duplicate idempotency, changed-content replay rejection, incomplete prior closure and append failure.
+- [ ] Write tests for event order, full closure verification, tampered/missing/duplicate/reordered/mismatched events, global ledger corruption, exact duplicate idempotency, changed-content request-ID replay rejection, execution-ID reuse rejection, incomplete prior closure and append failure.
 - [ ] Run: `python -m pytest tests/test_cal_external_evidence.py -q`
 - [ ] Expected: tests fail because external evidence functions do not yet exist.
 - [ ] Implement append helpers, closure verifier and idempotency handling.
