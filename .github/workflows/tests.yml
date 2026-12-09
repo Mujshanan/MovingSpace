@@ -25,10 +25,5 @@ jobs:
         run: python -m pytest
       # Keep the package gate focused on the maintained library and its tests.
       # Legacy research benchmark scripts are tracked separately for cleanup.
-      - name: Preview Ruff import fix
-        run: |
-          ruff check --fix src/movingspace/benchmarks/moving_diffusion_1d.py || true
-          git diff -- src/movingspace/benchmarks/moving_diffusion_1d.py
-          sed -n '1,18p' src/movingspace/benchmarks/moving_diffusion_1d.py
       - name: Lint package and tests
         run: ruff check src/movingspace tests
