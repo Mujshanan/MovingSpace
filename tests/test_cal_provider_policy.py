@@ -91,10 +91,7 @@ def test_provider_commands_are_durable_stable_and_bound_to_policy(tmp_path):
                 c.command_digest for c in first
             ]
     finally:
-        try:
-            store.close()
-        except Exception:
-            pass
+        store.close()
 
 
 def test_receipts_are_signed_command_bound_and_retry_idempotent(tmp_path):
@@ -170,11 +167,8 @@ def test_reconciliation_handles_delayed_receipt_and_restart(tmp_path):
             resumed = ProviderPolicyCoordinator(reopened, trusted_provider_keys=pins(new))
             assert resumed.status()["activated_receipts"] == 2
             assert reopened.export_history() == exported
-    except Exception:
-        try:
-            store.close()
-        except Exception:
-            pass
+    except (PolicyStoreRejected, OSError, TimeoutError):
+        store.close()
         raise
     else:
         # The context manager above owns the reopened connection.
@@ -247,5 +241,39 @@ def test_network_failure_does_not_mark_provider_activated(tmp_path):
         assert status["activated_receipts"] == 0
         assert store.status()["active_epoch"] == 0
         assert coordinator.reconcile(OutageAdapter())["activated_receipts"] == 0
+    finally:
+        store.close()
+
+
+
+def test_lost_install_response_is_reconciled_by_polling_same_command(tmp_path):
+    store, _, new, _, _, _, coordinator = setup_pending(tmp_path / "lost-response.sqlite")
+
+    class LostResponseAdapter:
+        def __init__(self):
+            self.commands = {}
+
+        def install_policy(self, command):
+            self.commands[command.provider_id] = command
+            # The provider installs the policy, but the response is lost in transit.
+            raise TimeoutError("response lost after provider activation")
+
+        def get_policy_receipt(self, command):
+            if command.provider_id not in self.commands:
+                return None
+            return ProviderPolicyReceipt.create(
+                command, "ACTIVATED", new[command.provider_id]
+            )
+
+    adapter = LostResponseAdapter()
+    try:
+        with pytest.raises(TimeoutError):
+            coordinator.deliver(adapter)
+        assert coordinator.status()["issued_commands"] == 1
+        assert coordinator.status()["activated_receipts"] == 0
+        reconciled = coordinator.reconcile(adapter)
+        assert reconciled["issued_commands"] == 3
+        assert reconciled["activated_receipts"] == 1
+        assert store.status()["active_epoch"] == 0
     finally:
         store.close()
