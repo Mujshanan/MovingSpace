@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-import json
 import sqlite3
 import threading
+from urllib.error import HTTPError
 from dataclasses import replace
 from wsgiref.simple_server import make_server
 
@@ -65,7 +65,7 @@ def setup_provider(tmp_path, provider_id="a"):
 
 
 def test_received_command_survives_restart_and_resumes_activation(tmp_path):
-    store, command, policy0, policy1, old, new = setup_provider(tmp_path)
+    store, command, _, policy1, old, new = setup_provider(tmp_path)
     received = store.receive(command)
     assert received.stage == "RECEIVED"
     assert store.status()["active_epoch"] == 0
@@ -105,8 +105,9 @@ def test_stale_predecessor_and_wrong_provider_are_rejected(tmp_path):
         store.receive(wrong_provider)
 
     store.install(command)
+    stale = replace(command, activation_id="activation-stale")
     with pytest.raises(PolicyStoreRejected, match="predecessor"):
-        store.receive(command)
+        store.receive(stale)
 
 
 def test_http_adapter_installs_and_polls_signed_receipt_with_auth(tmp_path):
@@ -179,8 +180,9 @@ def test_http_reference_endpoint_requires_auth_when_configured(tmp_path):
         adapter = HTTPProviderPolicyAdapter(
             f"http://127.0.0.1:{server.server_port}", timeout=2.0
         )
-        with pytest.raises(Exception):
+        with pytest.raises(HTTPError) as error:
             adapter.install_policy(command)
+        assert error.value.code == 401
         assert store.status()["active_epoch"] == 0
     finally:
         server.shutdown()
