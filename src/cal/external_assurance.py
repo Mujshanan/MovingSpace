@@ -14,7 +14,7 @@ from typing import Any, Mapping, Protocol
 
 from .attestation import ArtifactAttestation
 from .contracts import TaskSpec, Verdict, content_hash
-from .governance import AuthorizationEvent, AuthorizationGrant, AuthorizationService, VersionManifest
+from .governance import AuthorizationEvent, AuthorizationService, VersionManifest
 from .ledger import EvidenceLedger
 
 PROTOCOL = "cal.external-assurance/1"
@@ -324,7 +324,7 @@ def serve_stdio(service: ExternalAssuranceService) -> None:
             try:
                 request = json.loads(raw.decode("utf-8"), parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
                 response = service.handle(request)
-            except Exception as exc:  # fail closed; details are diagnostics only
+            except Exception as exc:  # noqa: BLE001 - protocol boundary must fail closed
                 print(f"CAL sidecar request rejected: {type(exc).__name__}: {exc}", file=sys.stderr)
                 response = {"protocol": PROTOCOL, "request_id": None, "ok": False,
                             "decision": "ABSTAIN", "error_code": "INVALID_REQUEST"}
