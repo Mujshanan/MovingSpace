@@ -219,6 +219,17 @@ def test_exported_history_cryptographically_verifies_provider_receipts(tmp_path)
         )
         assert verified["valid"]
         assert verified["pending_provider_activated_receipts"] == 3
+        recovered_path = tmp_path / "provider-history-recovered.sqlite"
+        restored = WitnessPolicyStore.restore_history(
+            recovered_path, exported,
+            trusted_genesis_policy=policy0,
+            trusted_provider_keys_by_digest={
+                policy0.digest: pins(old), policy1.digest: pins(new)
+            },
+        )
+        assert restored["pending_provider_activated_receipts"] == 3
+        with WitnessPolicyStore(recovered_path) as recovered:
+            assert recovered.export_history() == exported
         tampered = exported.replace(b'"stage":"ACTIVATED"', b'"stage":"RECEIVED"', 1)
         with pytest.raises(PolicyStoreRejected):
             WitnessPolicyStore.verify_history(
