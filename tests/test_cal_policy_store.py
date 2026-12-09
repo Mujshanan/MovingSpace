@@ -122,6 +122,7 @@ def test_partial_activation_survives_restart_and_old_policy_stays_active(tmp_pat
         assert activated.digest == policy1.digest
         assert reopened.status()["active_epoch"] == 1
         assert reopened.status()["activation_status"] == "ACTIVE"
+        assert reopened.get_active_policy().digest == policy1.digest
     with WitnessPolicyStore(path) as after_restart:
         assert after_restart.status()["active_epoch"] == 1
         assert after_restart.status()["accepted_digest"] == policy1.digest
@@ -347,3 +348,30 @@ def test_restore_rejects_tampered_history_before_creating_destination(tmp_path):
             trusted_provider_keys_by_digest={},
         )
     assert not destination.exists()
+
+
+
+def test_stale_transition_replay_is_rejected_after_activation(tmp_path):
+    old = {name: Ed25519Signer.generate() for name in ("a", "b", "c")}
+    new = {name: Ed25519Signer.generate() for name in ("a", "b", "c")}
+    policy0 = make_policy(old)
+    policy1, transition = make_transition(old, new, policy0)
+    path = tmp_path / "policy.sqlite"
+    with WitnessPolicyStore(path) as store:
+        store.bootstrap(policy0, bootstrap=True)
+        store.accept_transition(
+            transition, trusted_old_keys=pins(old), trusted_new_keys=pins(new)
+        )
+        activation_id = store.start_activation()
+        for provider in ("a", "b"):
+            ack = create_activation_ack(activation_id, policy1, provider, new[provider])
+            store.record_activation_acknowledgement(
+                ack, trusted_provider_keys=pins(new)
+            )
+        store.finalize_activation(
+            activation_id, trusted_provider_keys=pins(new)
+        )
+        with pytest.raises(PolicyStoreRejected, match="policy transition rejected"):
+            store.accept_transition(
+                transition, trusted_old_keys=pins(old), trusted_new_keys=pins(new)
+            )
