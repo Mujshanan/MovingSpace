@@ -152,8 +152,8 @@ def _apply_event(state: dict[str, Any], event_type: str, payload: Mapping[str, A
         state["accepted"] = policy
         state["active"] = policy
     elif event_type == "POLICY_ACCEPTED":
-        if accepted is None or pending is not None:
-            raise PolicyStoreRejected("policy transition requires an active, non-pending predecessor")
+        if accepted is None or active is None or pending is not None or accepted.digest != active.digest:
+            raise PolicyStoreRejected("policy transition requires the active, non-pending predecessor")
         transition = PolicyTransition.from_bytes(canonical_json(payload["transition"]))
         policy = transition.policy
         if (
