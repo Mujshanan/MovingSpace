@@ -166,7 +166,7 @@ def _apply_event(state: dict[str, Any], event_type: str, payload: Mapping[str, A
         state["accepted"] = policy
     elif event_type == "ACTIVATION_STARTED":
         if accepted is None or pending is not None or active is None:
-            raise PolicyStoreRejected("activation cannot start in the current policy-store state")
+            raise PolicyStoreRejected("activation cannot start: no accepted inactive policy is available or an activation is already pending")
         if accepted.digest == active.digest:
             raise PolicyStoreRejected("there is no newly accepted policy awaiting activation")
         if (
