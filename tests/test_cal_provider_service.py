@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 import threading
 from urllib.error import HTTPError, URLError
@@ -249,3 +250,23 @@ def test_unavailable_http_provider_remains_an_error(tmp_path):
     )
     with pytest.raises(URLError, match="provider unavailable"):
         adapter.install_policy(command)
+
+
+
+def test_provider_receipt_database_tampering_is_detected(tmp_path):
+    store, command, _, _, _, _ = setup_provider(tmp_path)
+    store.receive(command)
+    database = tmp_path / "provider-a.sqlite"
+    with sqlite3.connect(database) as connection:
+        row = connection.execute(
+            "SELECT receipt_json FROM provider_commands WHERE activation_id = ?",
+            (command.activation_id,),
+        ).fetchone()
+        receipt = json.loads(row[0])
+        receipt["signature"] = "tampered-signature"
+        connection.execute(
+            "UPDATE provider_commands SET receipt_json = ? WHERE activation_id = ?",
+            (json.dumps(receipt, separators=(",", ":")), command.activation_id),
+        )
+    with pytest.raises(PolicyStoreRejected):
+        store.get_receipt(command.activation_id, command.command_digest)
