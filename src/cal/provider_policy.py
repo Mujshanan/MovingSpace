@@ -324,10 +324,20 @@ class ProviderPolicyCoordinator:
 
     def finalize(self, activation_id: str) -> WitnessPolicy:
         """Require provider ACTIVATED receipt quorum, then CAL-016's signed ack quorum."""
-        state = self.status()
-        if state["activated_receipts"] < state["threshold"]:
+        _, replayed, _ = self.store._events_and_state()
+        pending = replayed["pending"]
+        if pending is None or pending["activation_id"] != activation_id:
+            raise PolicyStoreRejected("provider reconciliation activation ID is absent or stale")
+        activated = {
+            provider for provider, stages in pending["receipts"].items()
+            if "ACTIVATED" in stages
+        }
+        acknowledged = set(pending["acks"])
+        jointly_confirmed = activated & acknowledged
+        if len(jointly_confirmed) < pending["threshold"]:
             raise PolicyStoreRejected(
-                "remote provider activation quorum not met; previous policy remains active"
+                "matching provider activation and CAL acknowledgement quorum not met; "
+                "previous policy remains active"
             )
         return self.store.finalize_activation(
             activation_id, trusted_provider_keys=self.trusted_provider_keys
