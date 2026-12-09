@@ -56,25 +56,25 @@ Python package CI and scoped linting cover `src/movingspace` and `tests`. Legacy
 
 ## 4. Mathematical problem and notation
 
-Let (	heta) be a parameter vector and (d) a declared direction. A parameterized variational problem has:
-- a physical geometry map (Phi_	heta);
-- a pulled-back operator/bilinear form (widehat a_	heta);
-- a load functional (widehatell_	heta);
-- support constraints and affine lifting (g_	heta);
-- a parameter-dependent homogeneous trial subspace (V_h(	heta)).
+Let (\thetaheta) be a parameter vector and (d) a declared direction. A parameterized variational problem has:
+- a physical geometry map (Phi_\thetaheta);
+- a pulled-back operator/bilinear form (widehat a_\thetaheta);
+- a load functional (widehatell_\thetaheta);
+- support constraints and affine lifting (g_\thetaheta);
+- a parameter-dependent homogeneous trial subspace (V_h(\thetaheta)).
 
 A useful abstract representation is:
 [
-u_	heta in g_	heta+V(	heta),qquad
-a_	heta(u_	heta,v)=ell_	heta(v)
+u_\thetaheta in g_\thetaheta+V(\thetaheta),qquad
+a_\thetaheta(u_\thetaheta,v)=ell_\thetaheta(v)
 ]
 for admissible test functions, with the total state and homogeneous correction kept distinct.
 
-The directional derivative is (D_d u), evaluated along (	heta+s d). Every benchmark must state the normalization of (d), admissible perturbation interval and whether the derivative is material/reference or Eulerian/physical.
+The directional derivative is (D_d u), evaluated along (\thetaheta+s d). Every benchmark must state the normalization of (d), admissible perturbation interval and whether the derivative is material/reference or Eulerian/physical.
 
 ### Non-negotiable distinctions
 
-1. Geometry mapping (Phi_	heta) is not the same object as trial-space evolution (Psi_	heta).
+1. Geometry mapping (Phi_\thetaheta) is not the same object as trial-space evolution (Psi_\thetaheta).
 2. A basis is not the subspace it spans; basis/gauge motion must not be mistaken for physical subspace motion.
 3. Support/lifting derivatives are separate from homogeneous trial-space derivatives.
 4. State error and sensitivity error are different quantities.
@@ -112,14 +112,14 @@ Next theory tasks:
 
 The theorem is documented analytically under explicit assumptions.
 
-Let ((V,b_0)) be a real Hilbert space, (widehat V_hsubset V) a possibly nonclosed linear subspace, and (W=overline{widehat V_h}) its closure in the (b_0)-norm. Let (arPi:V	o W) be the orthogonal projection. Define the error (e(t)=widehat y_h(t)-widehat y(t)).
+Let ((V,b_0)) be a real Hilbert space, (widehat V_hsubset V) a possibly nonclosed linear subspace, and (W=overline{widehat V_h}) its closure in the (b_0)-norm. Let (\bararPi:V\too W) be the orthogonal projection. Define the error (e(t)=widehat y_h(t)-widehat y(t)).
 
 Assumptions:
 - **A1:** the pulled-back bounded bilinear forms (widehat b_t) are operator-norm differentiable at zero, with (widehat b_0=b_0);
 - **A2:** (widehat y(t)) and (widehat y_h(t)) are strongly differentiable in (V);
 - **A3:** a localized derivative-form bound exists:
   [
-  |b'_0(u,v_h)|le eta |u|_{Omega_V}|v_h|;
+  |b'_0(u,v_h)|le \betaeta |u|_{Omega_V}|v_h|;
   ]
   with the continuity needed to extend the estimate to (W);
 - **A4-c:** exact pullback of the moving Galerkin space gives a fixed reference subspace and Galerkin orthogonality for nearby (t).
@@ -128,28 +128,28 @@ Differentiated orthogonality and closure extension yield:
 [
 b_0(dot e,w)=-b'_0(e,w),qquad win W.
 ]
-Writing (arPidot e) for the projection component, one obtains:
+Writing (\bararPidot e) for the projection component, one obtains:
 [
-|arPidot e|le eta,delta_{0,V},
+|\bararPidot e|le \betaeta,delta_{0,V},
 qquad delta_{0,V}=|e|_{Omega_V}.
 ]
 The orthogonal complement is controlled by the continuous solution derivative:
 [
-|(I-arPi)dot e|
-=|(I-arPi)dot{widehat y}|
+|(I-\bararPi)dot e|
+=|(I-\bararPi)dot{widehat y}|
 =ardelta_1.
 ]
 Pythagoras gives:
 [
-oxed{
+\boxedoxed{
 |dot e|le
-sqrt{(etadelta_{0,V})^2+ardelta_1^2}.
+sqrt{(\betaetadelta_{0,V})^2+ardelta_1^2}.
 }
 ]
 
 The closure extension is important because (widehat V_h) need not be closed. Difference quotients of (widehat y_h(t)) lie in (widehat V_h), and strong differentiability plus closedness of (W) places the derivative in (W).
 
-The theorem is not yet formally Lean-verified. Its constants are not automatically computable certified values. A case-specific (eta) must be established from the operator derivative and localization assumptions.
+The theorem is not yet formally Lean-verified. Its constants are not automatically computable certified values. A case-specific (\betaeta) must be established from the operator derivative and localization assumptions.
 
 ### 5.4 Moving-domain scalar diffusion specialization
 
@@ -161,9 +161,9 @@ Both inverse-derivative terms are required when differentiating (C_t). The imple
 
 For a localized energy seminorm, a candidate derivative-form constant is:
 [
-eta=
+\betaeta=
 operatorname*{ess,sup}_{widehatOmega_V}
-left|C_0^{-1/2}C'_0C_0^{-1/2}ight|_2,
+left|C_0^{-1/2}C'_0C_0^{-1/2}\rightight|_2,
 ]
 provided the derivative coefficient is supported in the declared localization region and (C_0) is uniformly SPD. The support condition is essential; it must not be inferred from a convenient subregion.
 
@@ -266,7 +266,7 @@ Tasks:
 Implement separate quantities for:
 - primal baseline error (e(0));
 - localized primal error contribution (delta_{0,V});
-- derivative-form bound (eta);
+- derivative-form bound (\betaeta);
 - orthogonal-complement contribution (ardelta_1);
 - resulting sensitivity-error upper bound.
 
