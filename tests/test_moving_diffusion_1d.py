@@ -4,7 +4,6 @@ import numpy as np
 import pytest
 
 from movingspace.benchmarks.moving_diffusion_1d import (
-    exact_sensitivity_x,
     exact_state,
     manufactured_forcing,
     pulled_back_coefficient,
@@ -54,3 +53,6 @@ def test_finite_difference_steps_must_be_positive_and_unique():
 def test_p1_solver_rejects_nonpositive_jacobian_parameter():
     with pytest.raises(ValueError, match="ORIENTATION_PRESERVING"):
         solve_p1(8, -2.0)
+
+    with pytest.raises(ValueError, match="STRICTLY_DESCENDING"):
+        run_pedat_v04a_benchmark(finite_difference_steps=(1e-3, 2e-3))
