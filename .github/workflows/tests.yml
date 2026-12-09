@@ -28,6 +28,7 @@ jobs:
       - name: Preview Ruff import fix
         run: |
           ruff check --fix src/movingspace/benchmarks/moving_diffusion_1d.py || true
+          git diff -- src/movingspace/benchmarks/moving_diffusion_1d.py
           sed -n '1,18p' src/movingspace/benchmarks/moving_diffusion_1d.py
       - name: Lint package and tests
         run: ruff check src/movingspace tests
