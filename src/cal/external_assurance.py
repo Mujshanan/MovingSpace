@@ -125,10 +125,17 @@ class ExternalAssuranceService:
         payload = request.get("payload")
         if not isinstance(payload, dict) or payload.get("schema_version") != 1:
             raise ValueError("payload schema_version=1 is required")
-        if operation == "admit_execution":
-            response = self._admit(request_id, payload)
-        else:
-            response = self._verify(request_id, payload)
+        try:
+            if operation == "admit_execution":
+                response = self._admit(request_id, payload)
+            else:
+                response = self._verify(request_id, payload)
+        except (KeyError, TypeError, ValueError, OSError):
+            response = {
+                "ok": False, "decision": "ABSTAIN",
+                "error_code": "ADMISSION_VALIDATION_FAILED" if operation == "admit_execution"
+                else "RESULT_VALIDATION_FAILED",
+            }
         response = {"protocol": PROTOCOL, "request_id": request_id, **response}
         self.ledger.append(
             event_type="cal.external.request",
