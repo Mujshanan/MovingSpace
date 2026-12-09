@@ -289,7 +289,7 @@ class ExternalAssuranceService:
             integrity.valid and len(run_events) == 2
             and run_events[0].event_type == "cal.external.admitted"
             and run_events[1].event_type == "cal.external.verified"
-            and run_events[1].payload.get("binding_hash") == binding["binding_hash"]
+            and run_events[1].payload.get("binding_hash") == admission.payload["binding_hash"]
             and run_events[1].payload.get("result_hash") == result_hash
         )
         if not closure_valid:
