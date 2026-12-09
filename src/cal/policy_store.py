@@ -452,7 +452,7 @@ class WitnessPolicyStore:
             "accepted_digest": accepted.digest if accepted else None,
             "active_epoch": active.epoch if active else None,
             "active_digest": active.digest if active else None,
-            "activation_status": ("ACTIVATING" if pending else "ACCEPTED_PENDING_ACTIVATION"\n                                 if accepted and active and accepted.digest != active.digest\n                                 else "ACTIVE" if active else "UNINITIALIZED"),
+            "activation_status": "ACTIVATING" if pending else "ACCEPTED_PENDING_ACTIVATION" if accepted and active and accepted.digest != active.digest else "ACTIVE" if active else "UNINITIALIZED",
             "activation_id": pending["activation_id"] if pending else None,
             "activation_acknowledgements": len(pending["acks"]) if pending else 0,
             "activation_threshold": pending["threshold"] if pending else None,
@@ -545,7 +545,7 @@ class WitnessPolicyStore:
             "accepted_digest": accepted.digest if accepted else None,
             "active_epoch": active.epoch if active else None,
             "active_digest": active.digest if active else None,
-            "activation_status": ("ACTIVATING" if pending else "ACCEPTED_PENDING_ACTIVATION"\n                                 if accepted and active and accepted.digest != active.digest\n                                 else "ACTIVE" if active else "UNINITIALIZED"),
+            "activation_status": "ACTIVATING" if pending else "ACCEPTED_PENDING_ACTIVATION" if accepted and active and accepted.digest != active.digest else "ACTIVE" if active else "UNINITIALIZED",
             "pending_activation_id": pending["activation_id"] if pending else None,
             "pending_acknowledgements": len(pending["acks"]) if pending else 0,
         }
