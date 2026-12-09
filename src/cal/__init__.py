@@ -12,6 +12,10 @@ from .multi_anchor import (
     MultiAnchorHTTPClient, MultiProviderEvidenceRecoveryResult,
     restore_multi_provider_evidence_export, verify_multi_provider_recovery_export,
 )
+from .policy_store import (
+    ActivationAcknowledgement, PolicyStoreRejected, WitnessPolicyStore,
+    create_activation_ack,
+)
 from .witness_policy import (
     PolicyRejected, PolicyTransition, WitnessPolicy,
     create_policy_transition, verify_policy_transition,
@@ -46,6 +50,8 @@ __all__ = [
     "AdapterCapabilities", "AnchorHTTPClient", "AnchorRejected", "AnchorStore",
     "MultiAnchorHTTPClient", "MultiProviderEvidenceRecoveryResult",
     "restore_multi_provider_evidence_export", "verify_multi_provider_recovery_export",
+    "ActivationAcknowledgement", "PolicyStoreRejected", "WitnessPolicyStore",
+    "create_activation_ack",
     "PolicyRejected", "PolicyTransition", "WitnessPolicy",
     "create_policy_transition", "verify_policy_transition",
     "CheckpointProgression", "WitnessBundle", "WitnessRejected", "WitnessVerification",
@@ -64,4 +70,4 @@ __all__ = [
     "Verdict", "VerificationResult", "VersionManifest", "Verifier", "content_hash",
 ]
 
-__version__ = "0.15.0"
+__version__ = "0.16.0"
