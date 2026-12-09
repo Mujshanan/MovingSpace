@@ -48,7 +48,7 @@ jobs:
 
       - name: Check for unfinished proofs
         run: |
-          if grep -R -nE '\b(sorry|admit)\b' --include='*.lean' .; then
+          if find . -path './.lake' -prune -o -path './.git' -prune -o -type f -name '*.lean' -print0 | xargs -0 grep -nE '\b(sorry|admit)\b'; then
             echo "Unfinished proof markers found"
             exit 1
           fi
