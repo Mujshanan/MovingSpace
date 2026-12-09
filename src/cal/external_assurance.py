@@ -174,7 +174,12 @@ class ExternalAssuranceService:
         if attestation.attestation_hash != binding["artifact_attestation"]["attestation_hash"]:
             return {"ok": False, "decision": "ABSTAIN", "error_code": "ATTESTATION_MISMATCH"}
         verifier_artifact = next(x for x in attestation.artifacts if x.role == "verifier")
-        if verifier_artifact.sha256 != verifier_data["verifier_sha256"] or not verifier_data.get("verifier_version"):
+        registered_digest = getattr(verifier, "verifier_sha256", None)
+        if (
+            verifier_artifact.sha256 != verifier_data["verifier_sha256"]
+            or registered_digest != verifier_data["verifier_sha256"]
+            or not verifier_data.get("verifier_version")
+        ):
             return {"ok": False, "decision": "ABSTAIN", "error_code": "VERIFIER_DIGEST_MISMATCH"}
         auth = self.authorization.authorize(
             task_id=task.task_id,
