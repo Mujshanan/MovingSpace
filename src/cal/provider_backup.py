@@ -124,8 +124,8 @@ def create_provider_backup(
     sequence after losing its external state.
     """
     source, target, manifest_file = Path(database), Path(backup_path), Path(manifest_path)
-    if backup_sequence < 1:
-        raise ValueError("backup_sequence must be positive")
+    if isinstance(backup_sequence, bool) or not isinstance(backup_sequence, int) or backup_sequence < 1:
+        raise ValueError("backup_sequence must be a positive integer")
     if backup_sequence > 1 and not previous_manifest_digest:
         raise ValueError("non-genesis backup requires previous_manifest_digest")
     if previous_manifest_digest is not None and (
@@ -135,6 +135,8 @@ def create_provider_backup(
         raise ValueError("previous_manifest_digest must be a lowercase SHA-256 digest")
     if source.resolve() in (target.resolve(), manifest_file.resolve()):
         raise ValueError("backup outputs must differ from the source database")
+    if target.resolve() == manifest_file.resolve():
+        raise ValueError("backup database and manifest outputs must be different paths")
     if target.exists() or manifest_file.exists():
         raise FileExistsError("backup database and manifest paths must not already exist")
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -197,6 +199,22 @@ def verify_provider_backup(
         public = trusted_backup_keys.get(str(unsigned["key_id"]))
         if unsigned["schema_version"] != 1 or unsigned["algorithm"] != "Ed25519":
             raise ProviderBackupRejected("unsupported backup manifest schema or algorithm")
+        if (isinstance(unsigned["backup_sequence"], bool)
+                or not isinstance(unsigned["backup_sequence"], int)
+                or unsigned["backup_sequence"] < 1):
+            raise ProviderBackupRejected("backup sequence must be a positive integer")
+        if (isinstance(unsigned["active_policy_epoch"], bool)
+                or not isinstance(unsigned["active_policy_epoch"], int)
+                or unsigned["active_policy_epoch"] < 0):
+            raise ProviderBackupRejected("active policy epoch must be a non-negative integer")
+        if (isinstance(unsigned["command_count"], bool)
+                or not isinstance(unsigned["command_count"], int)
+                or unsigned["command_count"] < 0):
+            raise ProviderBackupRejected("command count must be a non-negative integer")
+        if (not isinstance(unsigned["provider_id"], str) or not unsigned["provider_id"].strip()
+                or len(unsigned["database_sha256"]) != 64
+                or any(c not in "0123456789abcdef" for c in unsigned["database_sha256"])):
+            raise ProviderBackupRejected("backup provider identity or database digest is invalid")
         if public is None or len(public) != 32 or _key_id(public) != unsigned["key_id"]:
             raise ProviderBackupRejected("backup signing key is not trusted or has wrong fingerprint")
         Ed25519PublicKey.from_public_bytes(public).verify(
@@ -245,10 +263,12 @@ def restore_provider_backup(
     expected_manifest_digest and minimum_backup_sequence must come from an
     independently retained monotonic authority, not from the backup package.
     """
-    if len(expected_manifest_digest) != 64:
-        raise ValueError("an externally retained expected_manifest_digest is required")
-    if minimum_backup_sequence < 1:
-        raise ValueError("minimum_backup_sequence must be positive")
+    if (not isinstance(expected_manifest_digest, str) or len(expected_manifest_digest) != 64
+            or any(c not in "0123456789abcdef" for c in expected_manifest_digest)):
+        raise ValueError("a lowercase externally retained expected_manifest_digest is required")
+    if (isinstance(minimum_backup_sequence, bool)
+            or not isinstance(minimum_backup_sequence, int) or minimum_backup_sequence < 1):
+        raise ValueError("minimum_backup_sequence must be a positive integer")
     manifest = verify_provider_backup(
         backup_path, manifest_path, trusted_backup_keys=trusted_backup_keys,
         expected_provider_id=expected_provider_id,
