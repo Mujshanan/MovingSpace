@@ -137,13 +137,13 @@ The orthogonal complement is controlled by the continuous solution derivative:
 [
 |(I-\bararPi)dot e|
 =|(I-\bararPi)dot{widehat y}|
-=ardelta_1.
+=\bar\delta_1.
 ]
 Pythagoras gives:
 [
 \boxedoxed{
 |dot e|le
-sqrt{(\betadelta_{0,V})^2+ardelta_1^2}.
+sqrt{(\betadelta_{0,V})^2+\bar\delta_1^2}.
 }
 ]
 
@@ -153,7 +153,7 @@ The theorem is not yet formally Lean-verified. Its constants are not automatical
 
 ### 5.4 Moving-domain scalar diffusion specialization
 
-For an orientation-preserving map (T_t:widehatOmega	oOmega(t)), with (F_t=DT_t), (J_t=det F_t>0), and scalar diffusivity (kappa), the pulled-back coefficient is:
+For an orientation-preserving map (T_t:widehatOmega\toOmega(t)), with (F_t=DT_t), (J_t=det F_t>0), and scalar diffusivity (kappa), the pulled-back coefficient is:
 [
 C_t=kappa(T_t,t)J_tF_t^{-1}F_t^{-T}.
 ]
@@ -267,7 +267,7 @@ Implement separate quantities for:
 - primal baseline error (e(0));
 - localized primal error contribution (delta_{0,V});
 - derivative-form bound (\beta);
-- orthogonal-complement contribution (ardelta_1);
+- orthogonal-complement contribution (\bar\delta_1);
 - resulting sensitivity-error upper bound.
 
 Every quantity must carry provenance, units/norm convention, domain of validity and whether it is exact, estimated or certified.
