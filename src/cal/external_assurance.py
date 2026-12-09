@@ -190,9 +190,14 @@ class ExternalAssuranceService:
             action="admit_execution",
             scope="execute",
         )
-        self.ledger.append_authorization_event(auth)
+        auth_event = self.ledger.append_authorization_event(auth)
         if not auth.authorized:
-            return {"ok": False, "decision": "REJECT", "error_code": "AUTHORIZATION_DENIED"}
+            integrity = self.ledger.verify()
+            return {
+                "ok": False, "decision": "REJECT", "error_code": "AUTHORIZATION_DENIED",
+                "ledger": {"sequence": auth_event.sequence, "event_hash": auth_event.event_hash,
+                           "integrity_valid": integrity.valid},
+            }
         admission_id = str(uuid.uuid4())
         binding_payload = {
             "project_id": execution["project_id"],
