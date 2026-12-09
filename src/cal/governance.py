@@ -79,6 +79,11 @@ class AuthorizationService:
     def events(self) -> tuple[AuthorizationEvent, ...]:
         return tuple(self._events)
 
+    @property
+    def grants(self) -> Mapping[str, AuthorizationGrant]:
+        """Read-only snapshot of host-configured grants for trusted sidecar bootstrap."""
+        return dict(self._grants)
+
     def authorize(
         self,
         *,
