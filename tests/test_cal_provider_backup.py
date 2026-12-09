@@ -163,3 +163,18 @@ def test_non_genesis_backup_requires_previous_manifest_digest(tmp_path):
             database, tmp_path / "backup.sqlite", tmp_path / "backup.json",
             provider_id="a", signer=Ed25519Signer.generate(), backup_sequence=2,
         )
+
+
+def test_backup_rejects_colliding_output_paths_and_non_integer_sequence(tmp_path):
+    _, database, _, _, _, _ = setup_provider(tmp_path)
+    signer = Ed25519Signer.generate()
+    same_path = tmp_path / "same-output"
+    with pytest.raises(ValueError, match="different paths"):
+        create_provider_backup(
+            database, same_path, same_path, provider_id="a", signer=signer, backup_sequence=1
+        )
+    with pytest.raises(ValueError, match="positive integer"):
+        create_provider_backup(
+            database, tmp_path / "backup.sqlite", tmp_path / "backup.json",
+            provider_id="a", signer=signer, backup_sequence=True,
+        )
