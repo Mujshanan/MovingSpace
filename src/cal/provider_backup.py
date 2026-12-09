@@ -165,7 +165,7 @@ def create_provider_backup(
             signer.key_id, signature, digest,
         )
         # The database is published first; an interrupted pair is incomplete and unusable.
-        with temporary_db.open("rb") as stream:
+        with temporary_db.open("rb+") as stream:
             os.fsync(stream.fileno())
         os.replace(temporary_db, target)
         temp_manifest = manifest_file.with_name(manifest_file.name + ".tmp")
