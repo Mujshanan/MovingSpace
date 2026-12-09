@@ -158,9 +158,9 @@ def test_reconciliation_handles_delayed_receipt_and_restart(tmp_path):
     store, _, new, _, _, _, coordinator = setup_pending(path)
     try:
         adapter = FakeProviderAdapter(new)
-        coordinator.issue_commands()
-        # One provider is unavailable: no receipt is interpreted as unknown/pending.
-        adapter.commands.pop("c", None)
+        commands = coordinator.issue_commands()
+        # Two providers respond; the third is unavailable and remains unknown/pending.
+        adapter.commands = {command.provider_id: command for command in commands[:2]}
         status = coordinator.reconcile(adapter)
         assert status["activated_receipts"] == 2
         assert status["issued_commands"] == 3
