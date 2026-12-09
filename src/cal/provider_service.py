@@ -69,6 +69,7 @@ class ProviderPolicyStateStore:
         initial_policy: WitnessPolicy | None = None,
         trusted_old_keys: Mapping[str, Mapping[str, bytes]],
         trusted_new_keys: Mapping[str, Mapping[str, bytes]],
+        trusted_provider_keys_by_digest: Mapping[str, Mapping[str, Mapping[str, bytes]]] | None = None,
         timeout: float = 5.0,
     ) -> None:
         if not provider_id or not provider_id.strip():
@@ -80,6 +81,7 @@ class ProviderPolicyStateStore:
         self.signer = signer
         self.trusted_old_keys = trusted_old_keys
         self.trusted_new_keys = trusted_new_keys
+        self.trusted_provider_keys_by_digest = trusted_provider_keys_by_digest or {}
         self.timeout = timeout
         if self.database == ":memory:":
             raise ValueError("provider state requires a file-backed SQLite database")
@@ -150,10 +152,12 @@ class ProviderPolicyStateStore:
         if receipt.stage != row[2]:
             raise PolicyStoreRejected("durable provider receipt stage conflicts with command state")
         policy = _policy_from_payload(command.policy_payload)
-        trusted_keys: dict[str, dict[str, bytes]] = {}
-        for source in (self.trusted_old_keys, self.trusted_new_keys):
-            for provider, keys in source.items():
-                trusted_keys.setdefault(provider, {}).update(keys)
+        trusted_keys = self.trusted_provider_keys_by_digest.get(policy.digest)
+        if trusted_keys is None:
+            trusted_keys = {}
+            for source in (self.trusted_old_keys, self.trusted_new_keys):
+                for provider, keys in source.items():
+                    trusted_keys.setdefault(provider, {}).update(keys)
         verify_provider_receipt(
             receipt, policy=policy, trusted_provider_keys=trusted_keys, command=command
         )
