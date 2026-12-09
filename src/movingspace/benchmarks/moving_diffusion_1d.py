@@ -46,6 +46,8 @@ def _kappa(x: FloatArray, t: float) -> FloatArray:
 
 def pulled_back_coefficient(x: FloatArray, t: float) -> FloatArray:
     """C_t = kappa(T_t,t)/(1+t*phi'(x)); T_t is orientation preserving here."""
+    if not math.isfinite(t):
+        raise ValueError("PARAMETER_MUST_BE_FINITE")
     if 1.0 - abs(t) * np.pi / 4.0 <= 0.0:
         raise ValueError("MAP_NOT_ORIENTATION_PRESERVING")
     jacobian = 1.0 + t * _phi_x(x)
