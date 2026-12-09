@@ -1,0 +1,146 @@
+import hashlib
+
+import pytest
+
+from cal import (
+    AuthorizationGrant, AuthorizationService, EvidenceLedger, TaskSpec,
+    Verdict, VerificationResult, VersionManifest, content_hash,
+)
+from cal.attestation import ArtifactAttestation
+from cal.external_assurance import ExternalAssuranceService
+
+
+class TrussVerifier:
+    verifier_id = "test.truss-reference"
+
+    def verify(self, task, output):
+        passed = output.get("displacement") == 0.01 and output.get("member_count") == 3
+        return VerificationResult(
+            verdict=Verdict.PASS if passed else Verdict.FAIL,
+            verifier_id=self.verifier_id,
+            reason="Independent direct-stiffness comparison.",
+            evidence={"member_count": output.get("member_count")},
+        )
+
+
+def setup_service(tmp_path):
+    artifact_dir = tmp_path / "trusted"
+    artifact_dir.mkdir()
+    files = {}
+    for role in ("solver", "verifier", "policy", "configuration"):
+        path = artifact_dir / f"{role}.txt"
+        path.write_text(f"trusted {role} artifact", encoding="utf-8")
+        files[role] = path
+    manifest = VersionManifest("c1", "t1", "m1", "solver-1", "policy-1", "verifier-1")
+    attestation = ArtifactAttestation.create(manifest, files)
+    task = TaskSpec("truss-task-01", "linear_static_truss", {"nodes": 4, "members": 3})
+    grants = {
+        "host-service": AuthorizationGrant(
+            "host-service", frozenset({"linear_static_truss"}), frozenset({"execute"})
+        )
+    }
+    ledger = EvidenceLedger(tmp_path / "cal.sqlite")
+    service = ExternalAssuranceService(
+        ledger=ledger,
+        authorization=AuthorizationService(grants),
+        principal_id="host-service",
+        artifact_roots=(artifact_dir,),
+        verifiers={TrussVerifier.verifier_id: TrussVerifier()},
+    )
+    descriptors = [
+        {"role": item.role, "path": item.path, "sha256": item.sha256, "size_bytes": item.size_bytes}
+        for item in attestation.artifacts
+    ]
+    admit = {
+        "protocol": "cal.external-assurance/1",
+        "request_id": "admit-request-1",
+        "operation": "admit_execution",
+        "payload": {
+            "schema_version": 1,
+            "execution": {
+                "project_id": "tessera-project", "revision_id": "rev-7", "run_id": "run-1",
+                "external_system": "openseespy", "adapter_id": "tessera.openseespy",
+                "adapter_version": "0.1.0", "operation": task.operation,
+                "input": dict(task.inputs), "input_hash": task.input_hash,
+                "model_fingerprint": content_hash({"model": "three-member-truss"}),
+            },
+            "cal_binding": {
+                "task": {"task_id": task.task_id, "operation": task.operation,
+                         "inputs": dict(task.inputs), "input_hash": task.input_hash},
+                "version_manifest": {
+                    "contract_version": manifest.contract_version,
+                    "task_version": manifest.task_version,
+                    "model_version": manifest.model_version,
+                    "software_version": manifest.software_version,
+                    "policy_version": manifest.policy_version,
+                    "verifier_version": manifest.verifier_version,
+                },
+                "artifact_attestation": {
+                    "manifest_hash": manifest.manifest_hash,
+                    "attestation_hash": attestation.attestation_hash,
+                    "artifacts": descriptors,
+                },
+            },
+            "verifier": {
+                "verifier_id": TrussVerifier.verifier_id, "verifier_version": "1.0",
+                "verifier_sha256": next(x.sha256 for x in attestation.artifacts if x.role == "verifier"),
+            },
+        },
+    }
+    return service, ledger, admit
+
+
+def test_external_admission_and_verification_are_durable_and_single_use(tmp_path):
+    service, ledger, admit = setup_service(tmp_path)
+    admitted = service.handle(admit)
+    assert admitted["decision"] == "ADMIT"
+    assert service.handle(admit) == admitted  # byte-identical request idempotency
+
+    verify = {
+        "protocol": "cal.external-assurance/1",
+        "request_id": "verify-request-1",
+        "operation": "verify_external_result",
+        "payload": {
+            "schema_version": 1,
+            "admission_id": admitted["admission_id"],
+            "binding_hash": admitted["binding_hash"],
+            "execution_result": {
+                "external_system": "openseespy", "adapter_id": "tessera.openseespy",
+                "run_id": "run-1", "status": "SUCCEEDED", "return_code": 0,
+                "output": {"displacement": 0.01, "member_count": 3},
+                "stdout_sha256": hashlib.sha256(b"").hexdigest(),
+                "stderr_sha256": hashlib.sha256(b"").hexdigest(),
+            },
+        },
+    }
+    verified = service.handle(verify)
+    assert verified["decision"] == "PASS"
+    assert verified["ledger"]["closure_valid"] is True
+    replay = dict(verify, request_id="verify-request-2")
+    assert service.handle(replay)["error_code"] == "ADMISSION_ALREADY_CONSUMED"
+    assert ledger.verify().valid
+    ledger.close()
+
+
+def test_external_admission_rejects_artifact_outside_trusted_root(tmp_path):
+    service, ledger, admit = setup_service(tmp_path)
+    artifact = admit["payload"]["cal_binding"]["artifact_attestation"]["artifacts"][0]
+    outside = tmp_path / "outside.txt"
+    outside.write_text("not trusted", encoding="utf-8")
+    artifact["path"] = str(outside)
+    artifact["sha256"] = hashlib.sha256(b"not trusted").hexdigest()
+    artifact["size_bytes"] = len(b"not trusted")
+    result = service.handle(admit)
+    assert result["decision"] == "ABSTAIN"
+    ledger.close()
+
+
+def test_request_id_cannot_be_reused_for_different_content(tmp_path):
+    service, ledger, admit = setup_service(tmp_path)
+    service.handle(admit)
+    altered = {**admit, "payload": {**admit["payload"], "execution": {
+        **admit["payload"]["execution"], "run_id": "other-run"
+    }}}
+    with pytest.raises(ValueError, match="REQUEST_ID_REUSE"):
+        service.handle(altered)
+    ledger.close()
