@@ -5,6 +5,7 @@ from .contracts import (
     VerificationResult, content_hash,
 )
 from .engine import CALEngine, IncompleteRun, RegistryExecutor, Verifier
+from .external_assurance import ExternalAssuranceService, serve_stdio
 from .governance import (
     AuthorizationDenied, AuthorizationEvent, AuthorizationGrant, AuthorizationService,
     OverrideAction, OverrideController, OverrideEvent, OverrideOutcome, VersionManifest,
