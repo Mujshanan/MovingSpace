@@ -56,25 +56,25 @@ Python package CI and scoped linting cover `src/movingspace` and `tests`. Legacy
 
 ## 4. Mathematical problem and notation
 
-Let (\thetaheta) be a parameter vector and (d) a declared direction. A parameterized variational problem has:
-- a physical geometry map (Phi_\thetaheta);
-- a pulled-back operator/bilinear form (widehat a_\thetaheta);
-- a load functional (widehatell_\thetaheta);
-- support constraints and affine lifting (g_\thetaheta);
-- a parameter-dependent homogeneous trial subspace (V_h(\thetaheta)).
+Let (\theta) be a parameter vector and (d) a declared direction. A parameterized variational problem has:
+- a physical geometry map (Phi_\theta);
+- a pulled-back operator/bilinear form (widehat a_\theta);
+- a load functional (widehatell_\theta);
+- support constraints and affine lifting (g_\theta);
+- a parameter-dependent homogeneous trial subspace (V_h(\theta)).
 
 A useful abstract representation is:
 [
-u_\thetaheta in g_\thetaheta+V(\thetaheta),qquad
-a_\thetaheta(u_\thetaheta,v)=ell_\thetaheta(v)
+u_\theta in g_\theta+V(\theta),qquad
+a_\theta(u_\theta,v)=ell_\theta(v)
 ]
 for admissible test functions, with the total state and homogeneous correction kept distinct.
 
-The directional derivative is (D_d u), evaluated along (\thetaheta+s d). Every benchmark must state the normalization of (d), admissible perturbation interval and whether the derivative is material/reference or Eulerian/physical.
+The directional derivative is (D_d u), evaluated along (\theta+s d). Every benchmark must state the normalization of (d), admissible perturbation interval and whether the derivative is material/reference or Eulerian/physical.
 
 ### Non-negotiable distinctions
 
-1. Geometry mapping (Phi_\thetaheta) is not the same object as trial-space evolution (Psi_\thetaheta).
+1. Geometry mapping (Phi_\theta) is not the same object as trial-space evolution (Psi_\theta).
 2. A basis is not the subspace it spans; basis/gauge motion must not be mistaken for physical subspace motion.
 3. Support/lifting derivatives are separate from homogeneous trial-space derivatives.
 4. State error and sensitivity error are different quantities.
@@ -119,7 +119,7 @@ Assumptions:
 - **A2:** (widehat y(t)) and (widehat y_h(t)) are strongly differentiable in (V);
 - **A3:** a localized derivative-form bound exists:
   [
-  |b'_0(u,v_h)|le \betaeta |u|_{Omega_V}|v_h|;
+  |b'_0(u,v_h)|le \beta |u|_{Omega_V}|v_h|;
   ]
   with the continuity needed to extend the estimate to (W);
 - **A4-c:** exact pullback of the moving Galerkin space gives a fixed reference subspace and Galerkin orthogonality for nearby (t).
@@ -130,7 +130,7 @@ b_0(dot e,w)=-b'_0(e,w),qquad win W.
 ]
 Writing (\bararPidot e) for the projection component, one obtains:
 [
-|\bararPidot e|le \betaeta,delta_{0,V},
+|\bararPidot e|le \beta,delta_{0,V},
 qquad delta_{0,V}=|e|_{Omega_V}.
 ]
 The orthogonal complement is controlled by the continuous solution derivative:
@@ -143,13 +143,13 @@ Pythagoras gives:
 [
 \boxedoxed{
 |dot e|le
-sqrt{(\betaetadelta_{0,V})^2+ardelta_1^2}.
+sqrt{(\betadelta_{0,V})^2+ardelta_1^2}.
 }
 ]
 
 The closure extension is important because (widehat V_h) need not be closed. Difference quotients of (widehat y_h(t)) lie in (widehat V_h), and strong differentiability plus closedness of (W) places the derivative in (W).
 
-The theorem is not yet formally Lean-verified. Its constants are not automatically computable certified values. A case-specific (\betaeta) must be established from the operator derivative and localization assumptions.
+The theorem is not yet formally Lean-verified. Its constants are not automatically computable certified values. A case-specific (\beta) must be established from the operator derivative and localization assumptions.
 
 ### 5.4 Moving-domain scalar diffusion specialization
 
@@ -161,7 +161,7 @@ Both inverse-derivative terms are required when differentiating (C_t). The imple
 
 For a localized energy seminorm, a candidate derivative-form constant is:
 [
-\betaeta=
+\beta=
 operatorname*{ess,sup}_{widehatOmega_V}
 left|C_0^{-1/2}C'_0C_0^{-1/2}\rightight|_2,
 ]
@@ -266,7 +266,7 @@ Tasks:
 Implement separate quantities for:
 - primal baseline error (e(0));
 - localized primal error contribution (delta_{0,V});
-- derivative-form bound (\betaeta);
+- derivative-form bound (\beta);
 - orthogonal-complement contribution (ardelta_1);
 - resulting sensitivity-error upper bound.
 
