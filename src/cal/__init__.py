@@ -26,12 +26,12 @@ __all__ = [
     "AdapterCapabilities", "ArtifactAttestation", "ArtifactDigest", "ArtifactVerification",
     "AuthorizationDenied", "AuthorizationEvent", "AuthorizationGrant", "AuthorizationService",
     "BundleFile", "CALEngine", "ExecutionBundle", "ExecutionReceipt", "ExecutionResult",
-    "ExecutionStatus", "EvidenceLedger", "IncompleteRun", "InvalidTransition", "LedgerEvent",
+    "ExecutionStatus", "EvidenceLedger", "ExternalAssuranceService", "IncompleteRun", "InvalidTransition", "LedgerEvent",
     "LedgerVerification", "ProcessClosureVerification", "LifecycleEvent", "OverrideAction", "OverrideController",
     "OverrideEvent", "OverrideOutcome", "RegistryExecutor", "RetryPolicy", "RunClosureVerification",
     "RunRecord", "RuntimeAttestation", "RuntimeFileMeasurement", "RuntimeVerification",
     "StagedBundle", "SupervisedProcessRunner", "TaskLifecycle", "TaskSpec", "TaskState",
-    "Verdict", "VerificationResult", "VersionManifest", "Verifier", "content_hash",
+    "Verdict", "VerificationResult", "VersionManifest", "Verifier", "content_hash", "serve_stdio",
 ]
 
 __version__ = "0.10.0"
