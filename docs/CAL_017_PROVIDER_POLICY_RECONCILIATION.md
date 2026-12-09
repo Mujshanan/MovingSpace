@@ -35,7 +35,7 @@ After restart, the coordinator reissues the same command and polls provider stat
 
 ## Activation gate
 
-Provider ACTIVATED receipts must meet the policy threshold before the coordinator attempts finalization. CAL-016's independent activation-acknowledgement quorum remains required as well. Both quorums are checked; neither can be substituted for the other. Until finalization succeeds, the prior policy remains locally active.
+The same set of providers must supply both an ACTIVATED receipt and a CAL-016 activation acknowledgement, with the intersection meeting the policy threshold. This prevents two disjoint partial quorums from being combined into a false activation claim. Both signed artifacts remain required from each counted provider. Until finalization succeeds, the prior policy remains locally active.
 
 This dual evidence requirement is intentional: the provider receipt records remote installation state, while the CAL-016 acknowledgement is the existing policy-governance acceptance artifact.
 
