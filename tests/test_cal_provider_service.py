@@ -270,3 +270,47 @@ def test_provider_receipt_database_tampering_is_detected(tmp_path):
         )
     with pytest.raises(PolicyStoreRejected):
         store.get_receipt(command.activation_id, command.command_digest)
+
+
+
+def test_provider_receipt_history_survives_policy_key_rotation(tmp_path):
+    store, command1, policy0, policy1, old, new = setup_provider(tmp_path)
+    store.install(command1)
+
+    next_signers = {name: Ed25519Signer.generate() for name in ("a", "b", "c")}
+    policy2 = WitnessPolicy.create(
+        epoch=2,
+        providers={name: signer.key_id for name, signer in next_signers.items()},
+        threshold=2,
+        predecessor_digest=policy1.digest,
+    )
+    transition2 = create_policy_transition(
+        policy1, policy2, old_signers=new, new_signers=next_signers
+    )
+    command2 = ProviderPolicyCommand(
+        activation_id="activation-cal018-002",
+        epoch=policy2.epoch,
+        policy_digest=policy2.digest,
+        predecessor_digest=policy1.digest,
+        provider_id="a",
+        key_id=next_signers["a"].key_id,
+        policy_payload=policy2.payload(),
+        transition=transition2.to_dict(),
+    )
+
+    restarted = ProviderPolicyStateStore(
+        tmp_path / "provider-a.sqlite",
+        provider_id="a",
+        signer=next_signers["a"],
+        trusted_old_keys=pins(new),
+        trusted_new_keys=pins(next_signers),
+        trusted_provider_keys_by_digest={
+            policy0.digest: pins(old),
+            policy1.digest: pins(new),
+            policy2.digest: pins(next_signers),
+        },
+    )
+    receipt2 = restarted.install(command2)
+    assert receipt2.stage == "ACTIVATED"
+    assert restarted.status()["active_epoch"] == 2
+    assert restarted.get_receipt(command1.activation_id, command1.command_digest).stage == "ACTIVATED"
