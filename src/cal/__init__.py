@@ -16,6 +16,9 @@ from .provider_policy import (
     ProviderPolicyAdapter, ProviderPolicyCommand, ProviderPolicyCoordinator,
     ProviderPolicyReceipt, verify_provider_command, verify_provider_receipt,
 )
+from .provider_service import (
+    HTTPProviderPolicyAdapter, ProviderPolicyStateStore, ProviderPolicyWSGIApp,
+)
 from .policy_store import (
     ActivationAcknowledgement, PolicyStoreRejected, WitnessPolicyStore,
     create_activation_ack,
@@ -56,6 +59,7 @@ __all__ = [
     "restore_multi_provider_evidence_export", "verify_multi_provider_recovery_export",
     "ProviderPolicyAdapter", "ProviderPolicyCommand", "ProviderPolicyCoordinator",
     "ProviderPolicyReceipt", "verify_provider_command", "verify_provider_receipt",
+    "HTTPProviderPolicyAdapter", "ProviderPolicyStateStore", "ProviderPolicyWSGIApp",
     "ActivationAcknowledgement", "PolicyStoreRejected", "WitnessPolicyStore",
     "create_activation_ack",
     "PolicyRejected", "PolicyTransition", "WitnessPolicy",
@@ -76,4 +80,4 @@ __all__ = [
     "Verdict", "VerificationResult", "VersionManifest", "Verifier", "content_hash",
 ]
 
-__version__ = "0.16.0"
+__version__ = "0.18.0"
