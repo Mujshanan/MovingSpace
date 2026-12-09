@@ -15,7 +15,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from .anchoring import Ed25519Signer, _key_id
 from .contracts import canonical_json, content_hash
 from .policy_store import PolicyStoreRejected, WitnessPolicyStore
-from .witness_policy import WitnessPolicy
+from .witness_policy import PolicyTransition, WitnessPolicy, verify_policy_transition
 
 
 def _encode(raw: bytes) -> str:
@@ -39,6 +39,8 @@ class ProviderPolicyCommand:
     predecessor_digest: str
     provider_id: str
     key_id: str
+    policy_payload: Mapping[str, Any]
+    transition: Mapping[str, Any]
 
     def payload(self) -> dict[str, Any]:
         return {
@@ -50,6 +52,8 @@ class ProviderPolicyCommand:
             "predecessor_digest": self.predecessor_digest,
             "provider_id": self.provider_id,
             "key_id": self.key_id,
+            "policy": dict(self.policy_payload),
+            "transition": dict(self.transition),
         }
 
     @property
@@ -71,7 +75,22 @@ class ProviderPolicyCommand:
                 predecessor_digest=data["predecessor_digest"],
                 provider_id=data["provider_id"],
                 key_id=data["key_id"],
+                policy_payload=data["policy"],
+                transition=data["transition"],
             )
+            policy = WitnessPolicy.create(
+                epoch=result.epoch, providers=result.policy_payload["providers"],
+                threshold=result.policy_payload["threshold"],
+                predecessor_digest=result.policy_payload.get("predecessor_digest"),
+            )
+            transition = PolicyTransition.from_bytes(canonical_json(dict(result.transition)))
+            if (
+                policy.digest != result.policy_digest
+                or transition.policy.digest != policy.digest
+                or transition.previous_digest != result.predecessor_digest
+                or result.policy_payload != policy.payload()
+            ):
+                raise ValueError("provider command policy or transition proof mismatch")
             if result.command_digest != data.get("command_digest"):
                 raise ValueError("provider command digest mismatch")
             return result
@@ -179,6 +198,35 @@ def verify_provider_receipt(
         raise PolicyStoreRejected(f"provider receipt verification failed: {exc}") from exc
 
 
+
+
+def verify_provider_command(
+    command: ProviderPolicyCommand | Mapping[str, Any],
+    *,
+    previous_policy: WitnessPolicy,
+    provider_id: str,
+    trusted_old_keys: Mapping[str, Mapping[str, bytes]],
+    trusted_new_keys: Mapping[str, Mapping[str, bytes]],
+) -> WitnessPolicy:
+    """Provider-side verification of policy content and dual-quorum authorization."""
+    cmd = command if isinstance(command, ProviderPolicyCommand) else ProviderPolicyCommand.from_dict(command)
+    if cmd.provider_id != provider_id:
+        raise PolicyStoreRejected("provider command is addressed to a different provider")
+    if cmd.predecessor_digest != previous_policy.digest:
+        raise PolicyStoreRejected("provider command predecessor does not match installed policy")
+    transition = PolicyTransition.from_bytes(canonical_json(dict(cmd.transition)))
+    policy = verify_policy_transition(
+        transition, previous=previous_policy,
+        trusted_old_keys=trusted_old_keys, trusted_new_keys=trusted_new_keys,
+    )
+    if (
+        policy.digest != cmd.policy_digest
+        or policy.payload() != dict(cmd.policy_payload)
+        or policy.providers.get(provider_id) != cmd.key_id
+    ):
+        raise PolicyStoreRejected("provider command policy or provider key does not match proof")
+    return policy
+
 class ProviderPolicyAdapter(Protocol):
     """Provider integration contract.
 
@@ -218,6 +266,7 @@ class ProviderPolicyCoordinator:
             command = ProviderPolicyCommand(
                 pending["activation_id"], policy.epoch, policy.digest,
                 policy.predecessor_digest or "", provider, key_id,
+                policy.payload(), state["accepted_transition"],
             )
             existing = pending["commands"].get(provider)
             if existing is not None:
