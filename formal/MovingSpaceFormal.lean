@@ -29,9 +29,6 @@ theorem pedat_orthogonal_component_bound
 theorem pedat_error_sensitivity_bound
     (p q : E) (beta delta0 delta1 : ℝ)
     (horth : inner ℝ p q = 0)
-    (hbeta : 0 ≤ beta)
-    (hdelta0 : 0 ≤ delta0)
-    (hdelta1 : 0 ≤ delta1)
     (hp : ‖p‖ ≤ beta * delta0)
     (hq : ‖q‖ ≤ delta1) :
     ‖p + q‖ ≤ Real.sqrt ((beta * delta0) ^ 2 + delta1 ^ 2) := by
