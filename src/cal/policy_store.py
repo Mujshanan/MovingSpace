@@ -183,6 +183,8 @@ def _apply_event(state: dict[str, Any], event_type: str, payload: Mapping[str, A
             "policy_digest": accepted.digest,
             "threshold": accepted.threshold,
             "acks": {},
+            "commands": {},
+            "receipts": {},
         }
     elif event_type == "ACTIVATION_ACKNOWLEDGED":
         if pending is None:
@@ -200,6 +202,49 @@ def _apply_event(state: dict[str, Any], event_type: str, payload: Mapping[str, A
         ):
             raise PolicyStoreRejected("stale, conflicting, or duplicate activation acknowledgement")
         pending["acks"][provider] = ack
+    elif event_type == "PROVIDER_COMMAND_ISSUED":
+        if pending is None or accepted is None:
+            raise PolicyStoreRejected("provider command requires a pending activation")
+        command = payload.get("command")
+        if not isinstance(command, dict):
+            raise PolicyStoreRejected("provider command record is incomplete")
+        provider = command.get("provider_id")
+        if (
+            command.get("activation_id") != pending["activation_id"]
+            or command.get("epoch") != accepted.epoch
+            or command.get("policy_digest") != accepted.digest
+            or provider not in accepted.providers
+            or command.get("key_id") != accepted.providers.get(provider)
+            or not isinstance(command.get("command_digest"), str)
+        ):
+            raise PolicyStoreRejected("provider command identity or policy mismatch")
+        existing = pending["commands"].get(provider)
+        if existing is not None and existing != command:
+            raise PolicyStoreRejected("conflicting provider command for activation")
+        pending["commands"][provider] = command
+    elif event_type == "PROVIDER_RECEIPT_RECORDED":
+        if pending is None:
+            raise PolicyStoreRejected("provider receipt has no pending activation")
+        receipt = payload.get("receipt")
+        if not isinstance(receipt, dict):
+            raise PolicyStoreRejected("provider receipt record is incomplete")
+        provider = receipt.get("provider_id")
+        command = pending["commands"].get(provider)
+        if (
+            command is None
+            or receipt.get("activation_id") != pending["activation_id"]
+            or receipt.get("epoch") != pending["epoch"]
+            or receipt.get("policy_digest") != pending["policy_digest"]
+            or receipt.get("command_digest") != command.get("command_digest")
+            or receipt.get("stage") not in ("RECEIVED", "ACTIVATED")
+        ):
+            raise PolicyStoreRejected("provider receipt is stale or does not match its command")
+        stages = pending["receipts"].setdefault(provider, {})
+        prior = stages.get(receipt["stage"])
+        if prior is not None and prior != receipt:
+            raise PolicyStoreRejected("provider equivocation: conflicting receipt for same stage")
+        if prior is None:
+            stages[receipt["stage"]] = receipt
     elif event_type == "ACTIVATION_FINALIZED":
         if pending is None or accepted is None:
             raise PolicyStoreRejected("activation finalization has no pending activation")
@@ -468,6 +513,9 @@ class WitnessPolicyStore:
             "activation_status": "ACTIVATING" if pending else "ACCEPTED_PENDING_ACTIVATION" if accepted and active and accepted.digest != active.digest else "ACTIVE" if active else "UNINITIALIZED",
             "activation_id": pending["activation_id"] if pending else None,
             "activation_acknowledgements": len(pending["acks"]) if pending else 0,
+            "provider_commands": len(pending["commands"]) if pending else 0,
+            "provider_received_receipts": sum("RECEIVED" in stages for stages in pending["receipts"].values()) if pending else 0,
+            "provider_activated_receipts": sum("ACTIVATED" in stages for stages in pending["receipts"].values()) if pending else 0,
             "activation_threshold": pending["threshold"] if pending else None,
             "event_count": state["sequence"],
             "history_head_hash": head_hash,
@@ -535,6 +583,16 @@ class WitnessPolicyStore:
                         transition, previous=previous,
                         trusted_old_keys=pins_old, trusted_new_keys=pins_new,
                     )
+                elif event_type == "PROVIDER_RECEIPT_RECORDED":
+                    from .provider_policy import verify_provider_receipt
+                    policy = state["accepted"]
+                    if policy is None:
+                        raise ValueError("provider receipt precedes policy")
+                    pins = trusted_provider_keys_by_digest.get(policy.digest, {})
+                    verify_provider_receipt(
+                        payload["receipt"], policy=policy,
+                        trusted_provider_keys=pins,
+                    )
                 elif event_type == "ACTIVATION_ACKNOWLEDGED":
                     policy = state["accepted"]
                     if policy is None:
@@ -561,6 +619,8 @@ class WitnessPolicyStore:
             "activation_status": "ACTIVATING" if pending else "ACCEPTED_PENDING_ACTIVATION" if accepted and active and accepted.digest != active.digest else "ACTIVE" if active else "UNINITIALIZED",
             "pending_activation_id": pending["activation_id"] if pending else None,
             "pending_acknowledgements": len(pending["acks"]) if pending else 0,
+            "pending_provider_commands": len(pending["commands"]) if pending else 0,
+            "pending_provider_activated_receipts": sum("ACTIVATED" in stages for stages in pending["receipts"].values()) if pending else 0,
         }
 
     @classmethod
