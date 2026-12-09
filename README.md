@@ -30,8 +30,8 @@ MovingSpace is **not** intended to be a general-purpose finite-element solver or
 | Research scope and architecture | Drafted |
 | Verification specification | Drafted |
 | Finite-dimensional moving-Galerkin derivative oracle | Initial test reference |
-| PEDAT-V04A closure-based sensitivity-error theorem | Analytically documented; software implementation pending |
-| Moving-domain scalar-diffusion specialization | Analytically documented; numerical benchmark pending |
+| PEDAT-V04A closure-based sensitivity-error theorem | Analytically documented; terminal orthogonal-component lemma under formal review |
+| Moving-domain scalar-diffusion specialization | Analytically documented; P1 diagnostic implemented on review branch |
 | A posteriori estimator and certification | Not yet implemented or validated |
 | FEM adapters and benchmarks | Deferred |
 
@@ -81,6 +81,7 @@ ruff check .
 - [Architecture](docs/ARCHITECTURE.md)
 - [Verification specification](docs/VERIFICATION_SPECIFICATION.md)
 - [PEDAT-V04A closure theorem and moving-domain specialization](docs/PEDAT_V04A_CLOSURE_THEOREM.md)
+- [PEDAT formalization and benchmark status](docs/FORMALIZATION_AND_BENCHMARK_STATUS.md)
 
 ## Verification-first policy
 
