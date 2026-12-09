@@ -271,18 +271,12 @@ def test_policy_history_rejects_empty_truncated_and_untrusted_genesis(tmp_path):
             trusted_genesis_policy=policy,
             trusted_provider_keys_by_digest={},
         )
-    with pytest.raises(PolicyStoreRejected, match="genesis policy"):
-        other = make_policy({name: Ed25519Signer.generate() for name in ("a", "b", "c")})
-        raw = canonical_json({
-            "schema_version": 1,
-            "events": [{
-                "sequence": 1, "event_type": "BOOTSTRAP",
-                "payload": {"policy": policy.payload(), "policy_digest": policy.digest},
-                "previous_hash": "0" * 64,
-                "event_hash": "0" * 64,
-            }],
-            "history_head_hash": "0" * 64,
-        })
+    path = tmp_path / "source.sqlite"
+    with WitnessPolicyStore(path) as store:
+        store.bootstrap(policy, bootstrap=True)
+        raw = store.export_history()
+    other = make_policy({name: Ed25519Signer.generate() for name in ("a", "b", "c")})
+    with pytest.raises(PolicyStoreRejected, match="externally trusted policy"):
         WitnessPolicyStore.verify_history(
             raw, trusted_genesis_policy=other,
             trusted_provider_keys_by_digest={},
