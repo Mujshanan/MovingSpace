@@ -1,22 +1,46 @@
 # MovingSpace repository map and governance
 
-**Decision date:** 2026-12-04  
-**Purpose:** keep the MovingSpace software core coherent while preserving adjacent research work without silently treating it as part of the package.
+**Decision date:** 2026-12-09  
+**Purpose:** keep the MovingSpace research package coherent while preserving adjacent research and CAL work without silently absorbing them into the package.
 
 ## 1. Repository identity
 
-The repository name remains **MovingSpace**. Its primary identity is the Python research library for moving-space structural sensitivity analysis. It should not become an undifferentiated monorepo for every mathematical, NDT, optimization, or rehabilitation manuscript.
+The repository name remains **MovingSpace**. Its primary identity is a Python research library for moving-space structural sensitivity analysis: parameter-dependent Galerkin spaces, geometry/support motion, sensitivity identities, a posteriori sensitivity-error estimation, and verification-oriented structural mechanics research.
 
-The default branch should contain only:
-- the installable MovingSpace package and its stable public interfaces;
-- tests and CI for that package;
-- core theory/architecture documentation;
-- benchmark harnesses directly exercising MovingSpace functionality;
-- provenance manifests for any directly relevant public benchmark data.
+MovingSpace is not a general-purpose finite-element solver, a general-purpose structural optimizer, or an umbrella home for every structural research manuscript.
 
-A manuscript may depend on MovingSpace without its entire manuscript, unrelated data, or separate formal development being placed in the core package.
+## 2. Current default-branch baseline
 
-## 2. Target directory layout
+The PEDAT research scaffold was integrated into `main` through PR #2 on 2026-12-09.
+
+The current default-branch baseline includes:
+- the installable `movingspace` package under `src/movingspace/`;
+- package metadata and development dependencies in `pyproject.toml`;
+- initial tests for finite-dimensional moving-Galerkin directional identities and moving-subspace kinematics;
+- research-scope, architecture, verification-specification and PEDAT-V04A documentation;
+- CI on Python 3.11 and 3.12.
+
+The package CI lint gate is intentionally scoped to `src/movingspace` and `tests`. Existing ICITECH A1 benchmark scripts have separate lint debt tracked in [issue #51](https://github.com/Mujshanan/MovingSpace/issues/51). This scope separation does not imply that the legacy benchmark scripts are lint-clean or fully validated.
+
+### Research evidence status
+
+| Area | Status |
+|---|---|
+| Package scaffold and import | IMPLEMENTED; merged to `main` |
+| Finite-dimensional directional derivative oracle | IMPLEMENTED as an initial test reference |
+| Moving-subspace kinematics tests | IMPLEMENTED as initial tests |
+| PEDAT-V04A closure-based sensitivity-error theorem | ANALYTICALLY DOCUMENTED; not formally Lean-verified |
+| Moving-domain scalar-diffusion specialization | ANALYTICALLY DOCUMENTED; numerical benchmark execution pending |
+| A posteriori estimator and certification | OPEN; not implemented or validated |
+| FEM adapters and structural benchmarks | DEFERRED |
+
+A passing unit test is not a theorem. A theorem document is not a formally verified Lean proof. A numerical solver result is not a physical safety certificate.
+
+## 3. Target default-branch layout
+
+The default branch should contain only the MovingSpace package, its tests, core theory/architecture documents, and reproducible benchmarks that directly exercise its public interfaces.
+
+A target layout is:
 
 ```text
 MovingSpace/
@@ -42,78 +66,83 @@ MovingSpace/
 │       └── results/
 ├── formal/
 │   └── movingspace/
-│       ├── lakefile.lean
-│       ├── lean-toolchain
-│       └── MovingSpace/
-└── archive/
-    └── superseded-prototypes/
+└── research/
+    └── <separate-stream-staging>/
 ```
 
-Raw datasets should normally live in a separate data repository or a versioned external archive. When a small, openly licensed dataset is mirrored, use `data/<dataset>/raw`, `processed`, and `metadata` with immutable source files, checksums, and reproducible transforms. Do not put derived tables beside raw source files.
+This is a target, not an instruction to move all existing files immediately. Migrations require a focused PR, source/history preservation, updated references, tests and provenance.
 
-## 3. Scope boundaries
+## 4. CAL boundary
+
+CAL (Certified Automation Loop) is a separate package and development stream within the MovingSpace repository, not part of the `movingspace` Python distribution.
+
+Tessera's optional integration currently pins the CAL 0.10.0 source revision `466d234358b5191636ee3a7625cbd2ec0891e88b`, which contains the `cal.external_assurance` protocol required by Tessera. The later CAL 0.19.0 revision does not contain that module and is not a compatible substitute for this integration.
+
+Keep these responsibilities separate:
+- MovingSpace owns mathematical sensitivity and moving-space research.
+- CAL owns domain-independent execution governance and evidence contracts.
+- Tessera owns structural project workflows, solver execution, optimization and engineering review records.
+
+CAL's licence decision remains pending. Do not redistribute the CAL package or its optional Tessera dependency until licensing is resolved. Do not merge CAL source into `src/movingspace/`.
+
+## 5. Research-stream boundaries
 
 | Stream | Relationship to MovingSpace | Repository treatment |
 |---|---|---|
-| Moving-space sensitivity, PEDAT, ALE, moving Galerkin identities | Core | Keep in MovingSpace |
-| Structural sensitivity-fidelity benchmarks that exercise the package | Direct benchmark | Keep under `benchmarks/` with a reproducibility manifest |
-| Dual-cage FFD / geometry-mechanics research | Adjacent structural research; integrate only where it consumes a stable MovingSpace API | Keep separate until an explicit interface exists |
-| CBSM / concrete NDT / local strength calibration | Separate material-measurement research | Do not merge its formal core or datasets into the MovingSpace package; retain staging branches temporarily, then migrate to a dedicated CBSM repository |
-| Paper 4: ML-assisted assessment and retrofit decision reliability | Separate downstream engineering manuscript; may consume CBSM and structural solvers | Keep manuscript and experiments in its own research workspace/repository; do not add to MovingSpace core |
-| CRT, GACF-DC, GHRS, CSSG and topology-repair experiments | Distinct research workstreams unless a specific reusable MovingSpace dependency is demonstrated | Keep isolated; do not merge into core merely because they use structural examples |
+| Moving-space sensitivity, PEDAT, ALE and moving-Galerkin identities | Core | Keep in the MovingSpace package and its direct benchmarks |
+| Structural sensitivity-fidelity benchmarks that exercise MovingSpace | Direct benchmark | Keep under `benchmarks/` with reproducibility manifests |
+| Dual-cage FFD / geometry-mechanics research | Adjacent structural research | Integrate only through a stable, justified MovingSpace API |
+| CBSM / concrete NDT / local strength calibration | Separate material-measurement research | Preserve separately; do not merge its formal core or datasets into the MovingSpace package |
+| Paper 4 manuscript and retrofit decision research | Separate downstream manuscript | Keep in its research workspace/repository; MovingSpace may be a pinned computational dependency |
+| CRT, GACF-DC, GHRS, CSSG and topology-repair experiments | Distinct research streams | Keep isolated unless a specific reusable MovingSpace dependency is demonstrated |
+| Lean formalization | Formal verification stream | Keep separate from Python package claims; link exact toolchain and build evidence |
 
-## 4. Current GitHub review queue (snapshot 2026-12-04)
+Raw datasets should normally live in a separate data repository or versioned archive. If a small, openly licensed dataset is mirrored, preserve immutable raw files, source/version, licence, checksums and reproducible transformations. Do not commit private project data or restricted files.
 
-| PR | Branch / subject | Recommended disposition |
-|---|---|---|
-| #1 | `foundation/verification-first` — initial package, docs and algebraic oracles | CLOSED as duplicate after confirming #2 contains its full branch history and all changes; no merge occurred |
-| #2 | `research/pedat-v04a-closure-theorem` — initial package scaffold plus PEDAT-V04A documentation | Active foundation PR; it is ahead of #1 by two commits from the same merge base and contains all #1 changes. Review #2 as the single foundation sequence |
-| #3–#4 | CSSG formal/verification work | Keep isolated; merge only after formal build and claim audit |
-| #5–#8 | GACF-DC, GHRS and ASTT work | Separate theorem/benchmark streams; do not bundle into MovingSpace package release |
-| #9 | CRT column trace-budget probe | Separate benchmark stream pending its own validation |
-| #10 | Prior Paper 4 topology-guided repair reproducibility audit | Preserve as a legacy research stream; not current Paper 4 ownership |
-| #11–#12 | CBSM Lean core and concrete NDT provenance/data | Preserve as CBSM staging; do not merge into MovingSpace core. Plan migration to a dedicated CBSM repository when repository creation/migration is available |
+## 6. Branch and PR policy
 
-PR #1 was closed on 2026-12-04 as a verified duplicate of #2 after a branch comparison showed #2 was ahead by two commits, with the same merge base and only two additional changes (README update and PEDAT-V04A document). PR #1 was not merged; no source or history was deleted. PR #2 and the other listed research PRs remain open in the inspected snapshot. This is a review and scope policy, not a claim that proposed branch contents have passed CI.
-
-## 5. Branch and PR policy
-
-Use prefixes:
+Use branch prefixes:
 - `feature/<area>-<short-name>` for package features;
 - `fix/<area>-<short-name>` for focused corrections;
 - `formal/<area>-<short-name>` for formal proof work;
 - `benchmark/<id>-<short-name>` for reproducible benchmark additions;
-- `research/<stream>-<short-name>` only for explicitly isolated research staging;
+- `research/<stream>-<short-name>` for isolated research staging;
 - `chore/<short-name>` for repository governance and maintenance.
 
-Each PR must include: exact scope/non-goals; changed-file inventory; tests and exact commands; CI status and pinned environment; evidence status and limitations; dataset provenance/license/checksum where applicable; and a claim-to-artifact link for research claims.
+Each PR should include:
+- exact scope and non-goals;
+- changed-file inventory;
+- tests and exact commands;
+- CI status and pinned environment;
+- evidence status and limitations;
+- dataset provenance/licence/checksum where applicable;
+- claim-to-artifact links for research claims.
 
-Do not place multiple independent workstreams in one PR. Avoid parallel PRs that independently add the same package scaffold. If one PR supersedes another, record the dependency and close the duplicate only after verifying that no unique content is lost.
+Do not merge PRs merely to reduce the open-PR count. Avoid parallel PRs that independently add the same package scaffold. If a PR supersedes another, record the comparison and close the duplicate only after verifying that no unique content is lost.
 
-## 6. Data policy
+## 7. CI and release policy
 
-- `raw/` is immutable; never overwrite source files with cleaned or normalized values.
-- Preserve source row, specimen/element identifiers, laboratory, position, replicate, units and test method.
-- Keep core and cube populations distinct unless a justified model explicitly handles specimen geometry.
-- Use grouped splits at specimen/element level; do not leak repeated measurements across train and test.
-- Record source DOI/version, license, file inventory, checksum, transformation script and output hash.
-- Do not commit private project data or restricted files.
+The package CI gate should test the supported Python matrix, install the package, run the package tests, and lint `src/movingspace` and `tests`.
 
-## 7. Release and evidence policy
+Legacy benchmark linting is tracked separately until those scripts can be cleaned without changing their mathematics or assumptions. See issue #51.
 
-The package should not receive a research-release tag until package installation/tests pass on pinned supported Python versions; public API and mathematical scope are documented; core benchmark outputs are reproducible from clean inputs; formal claims are labelled correctly and linked to exact Lean build/axiom reports; and no open PR silently changes the package's scope.
+Do not create a research-release tag until:
+1. package installation and tests pass on pinned supported Python versions;
+2. public APIs and mathematical scope are documented;
+3. core benchmark outputs are reproducible from clean inputs;
+4. formal claims are labelled correctly and linked to exact Lean build/axiom reports;
+5. dataset provenance and licensing are recorded;
+6. no open PR silently changes the package's scope.
 
-A result is not a certificate merely because a model predicts it, a solver converges, or a test passes. Every guarantee is relative to its declared mathematical model, assumptions, verification route and data provenance.
+## 8. Consolidation sequence
 
-## 8. Migration sequence
+1. **Completed:** integrate the PEDAT research scaffold and package baseline through PR #2.
+2. **In progress:** integrate this updated repository map and governance document without replacing the package README.
+3. Reconcile the remaining research branches by stream; preserve branch history and do not merge unrelated experiments into the package.
+4. Keep CAL independently versioned and resolve its licence before distribution.
+5. Add only verified, reusable functionality to the MovingSpace package.
+6. Archive or remove superseded paths only through reviewed PRs after references and tests are updated.
 
-1. Review PR #2 as the single foundation sequence; PR #1 is closed as a duplicate.
-2. Keep the default branch focused on the MovingSpace package.
-3. Move CBSM formal/data work into a dedicated sibling repository when available; preserve original PRs/branches until migration is verified.
-4. Keep Paper 4 manuscript, benchmark register and external datasets in the research publication vault or its own repository. MovingSpace may be a pinned dependency, not its manuscript archive.
-5. Migrate only verified, reusable components; preserve original branch history and source provenance.
-6. Remove or archive old paths only through reviewed PRs after all references and tests are updated.
+## 9. Non-actions
 
-## 9. Non-actions in this governance PR
-
-This governance PR does not move or delete source files, merge other PRs, change branch protections, change the repository license, or assert that any open branch is validated. PR #1's duplicate closure is documented above; all other state changes require their own evidence and review.
+This repository map does not move or delete source files, merge unrelated research PRs, change branch protection, change the repository licence, or assert that open research branches are validated.
