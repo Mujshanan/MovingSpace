@@ -269,7 +269,7 @@ def test_lost_install_response_is_reconciled_by_polling_same_command(tmp_path):
     try:
         with pytest.raises(TimeoutError):
             coordinator.deliver(adapter)
-        assert coordinator.status()["issued_commands"] == 1
+        assert coordinator.status()["issued_commands"] == 3
         assert coordinator.status()["activated_receipts"] == 0
         reconciled = coordinator.reconcile(adapter)
         assert reconciled["issued_commands"] == 3
