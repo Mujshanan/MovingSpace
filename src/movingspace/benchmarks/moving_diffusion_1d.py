@@ -46,9 +46,9 @@ def _kappa(x: FloatArray, t: float) -> FloatArray:
 
 def pulled_back_coefficient(x: FloatArray, t: float) -> FloatArray:
     """C_t = kappa(T_t,t)/(1+t*phi'(x)); T_t is orientation preserving here."""
-    jacobian = 1.0 + t * _phi_x(x)
-    if np.any(jacobian <= 0.0):
+    if 1.0 - abs(t) * np.pi / 4.0 <= 0.0:
         raise ValueError("MAP_NOT_ORIENTATION_PRESERVING")
+    jacobian = 1.0 + t * _phi_x(x)
     return _kappa(x, t) / jacobian
 
 
@@ -134,7 +134,7 @@ def solve_p1(elements: int, t: float, quadrature_order: int = 24) -> tuple[Float
     """Solve the pulled-back Dirichlet problem on a uniform reference mesh."""
     if not math.isfinite(t):
         raise ValueError("PARAMETER_MUST_BE_FINITE")
-    if np.min(1.0 + t * _phi_x(np.linspace(0.0, 1.0, 101))) <= 0.0:
+    if 1.0 - abs(t) * np.pi / 4.0 <= 0.0:
         raise ValueError("MAP_NOT_ORIENTATION_PRESERVING")
     nodes, interior = _assemble(elements, t, quadrature_order)
     values = np.zeros(elements + 1, dtype=float)
@@ -194,15 +194,6 @@ def _energy_norm_difference(
     return math.sqrt(max(total, 0.0))
 
 
-def _energy_norm_between_p1(
-    nodes: FloatArray, first: FloatArray, second: FloatArray
-) -> float:
-    return _energy_norm_difference(
-        nodes, first,
-        lambda x: np.zeros_like(x) + np.nan,
-    ) if False else _energy_norm_of_p1_difference(nodes, first, second)
-
-
 def _energy_norm_of_p1_difference(
     nodes: FloatArray, first: FloatArray, second: FloatArray
 ) -> float:
@@ -234,6 +225,8 @@ def run_pedat_v04a_benchmark(
         raise ValueError("FINITE_DIFFERENCE_STEPS_MUST_BE_POSITIVE_FINITE")
     if len(set(finite_difference_steps)) != len(finite_difference_steps):
         raise ValueError("FINITE_DIFFERENCE_STEPS_MUST_BE_UNIQUE")
+    if any(left <= right for left, right in zip(finite_difference_steps, finite_difference_steps[1:])):
+        raise ValueError("FINITE_DIFFERENCE_STEPS_MUST_BE_STRICTLY_DESCENDING")
 
     nodes, discrete_state = solve_p1(elements, 0.0, quadrature_order)
     delta_0 = _energy_norm_difference(
