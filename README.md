@@ -74,6 +74,8 @@ ruff check .
 
 ## Project documents
 
+- [Repository map and governance](docs/REPOSITORY_MAP.md)
+
 - [Research scope](docs/RESEARCH_SCOPE.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Verification specification](docs/VERIFICATION_SPECIFICATION.md)
