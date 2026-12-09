@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import closing
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any, Callable, Mapping
@@ -79,9 +80,10 @@ class ProviderPolicyStateStore:
         self.trusted_old_keys = trusted_old_keys
         self.trusted_new_keys = trusted_new_keys
         self.timeout = timeout
-        if self.database != ":memory:":
-            Path(self.database).parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as connection:
+        if self.database == ":memory:":
+            raise ValueError("provider state requires a file-backed SQLite database")
+        Path(self.database).parent.mkdir(parents=True, exist_ok=True)
+        with closing(self._connect()) as connection:
             connection.execute("PRAGMA journal_mode=WAL")
             connection.execute("PRAGMA synchronous=FULL")
             connection.executescript(
@@ -123,7 +125,9 @@ class ProviderPolicyStateStore:
                     raise PolicyStoreRejected("supplied initial policy conflicts with durable provider state")
 
     def _connect(self) -> sqlite3.Connection:
-        return sqlite3.connect(self.database, timeout=self.timeout, isolation_level=None)
+        connection = sqlite3.connect(self.database, timeout=self.timeout, isolation_level=None)
+        connection.execute("PRAGMA synchronous=FULL")
+        return connection
 
     @staticmethod
     def _load_policy(connection: sqlite3.Connection) -> WitnessPolicy:
@@ -143,7 +147,7 @@ class ProviderPolicyStateStore:
         cmd = ProviderPolicyCommand.from_dict(cmd.to_dict())
         if cmd.provider_id != self.provider_id:
             raise PolicyStoreRejected("provider command is addressed to a different provider")
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
             try:
                 existing = connection.execute(
@@ -183,7 +187,7 @@ class ProviderPolicyStateStore:
         cmd = ProviderPolicyCommand.from_dict(cmd.to_dict())
         if cmd.provider_id != self.provider_id:
             raise PolicyStoreRejected("provider command is addressed to a different provider")
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             connection.execute("BEGIN IMMEDIATE")
             try:
                 row = connection.execute(
@@ -227,7 +231,7 @@ class ProviderPolicyStateStore:
     def get_receipt(
         self, activation_id: str, command_digest: str
     ) -> ProviderPolicyReceipt | None:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             row = connection.execute(
                 "SELECT command_digest, receipt_json FROM provider_commands WHERE provider_id = ? AND activation_id = ?",
                 (self.provider_id, activation_id),
@@ -237,7 +241,7 @@ class ProviderPolicyStateStore:
         return _receipt_from_dict(json.loads(row[1]))
 
     def status(self) -> dict[str, Any]:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             policy = self._load_policy(connection)
             rows = connection.execute(
                 "SELECT stage, COUNT(*) FROM provider_commands WHERE provider_id = ? GROUP BY stage",
@@ -297,10 +301,10 @@ class ProviderPolicyWSGIApp:
                 command = ProviderPolicyCommand.from_dict(data)
                 receipt = self.store.install(command)
                 return self._reply(start_response, HTTPStatus.OK, receipt.to_dict())
-            except (UnicodeDecodeError, json.JSONDecodeError, ValueError, TypeError) as exc:
-                return self._reply(start_response, HTTPStatus.BAD_REQUEST, {"error": str(exc)})
             except PolicyStoreRejected as exc:
                 return self._reply(start_response, HTTPStatus.CONFLICT, {"error": str(exc)})
+            except (UnicodeDecodeError, json.JSONDecodeError, ValueError, TypeError) as exc:
+                return self._reply(start_response, HTTPStatus.BAD_REQUEST, {"error": str(exc)})
         if method == "GET" and len(parts) == 7 and parts[3:5] == ["policy", "receipts"]:
             activation_id, digest = parts[5], parts[6]
             receipt = self.store.get_receipt(activation_id, digest)
