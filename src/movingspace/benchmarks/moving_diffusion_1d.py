@@ -5,8 +5,8 @@ continuous bound. Quadrature and finite-difference errors are not enclosed.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
 import math
+from dataclasses import asdict, dataclass
 
 import numpy as np
 import numpy.typing as npt
@@ -227,7 +227,10 @@ def run_pedat_v04a_benchmark(
         raise ValueError("FINITE_DIFFERENCE_STEPS_MUST_BE_POSITIVE_FINITE")
     if len(set(finite_difference_steps)) != len(finite_difference_steps):
         raise ValueError("FINITE_DIFFERENCE_STEPS_MUST_BE_UNIQUE")
-    if any(left <= right for left, right in zip(finite_difference_steps, finite_difference_steps[1:])):
+    if any(
+        left <= right
+        for left, right in zip(finite_difference_steps, finite_difference_steps[1:])
+    ):
         raise ValueError("FINITE_DIFFERENCE_STEPS_MUST_BE_STRICTLY_DESCENDING")
 
     nodes, discrete_state = solve_p1(elements, 0.0, quadrature_order)
