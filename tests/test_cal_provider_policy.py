@@ -73,7 +73,7 @@ def add_cal_ack_quorum(store, policy, signers, activation_id):
 
 
 def test_provider_commands_are_durable_stable_and_bound_to_policy(tmp_path):
-    store, _, new, _, policy1, activation_id, coordinator = setup_pending(
+    store, old, new, policy0, policy1, activation_id, coordinator = setup_pending(
         tmp_path / "provider.sqlite"
     )
     try:
@@ -227,7 +227,7 @@ def test_exported_history_cryptographically_verifies_provider_receipts(tmp_path)
                 policy0.digest: pins(old), policy1.digest: pins(new)
             },
         )
-        assert restored["pending_provider_activated_receipts"] == 3
+        assert restored["provider_activated_receipts"] == 3
         with WitnessPolicyStore(recovered_path) as recovered:
             assert recovered.export_history() == exported
         tampered = exported.replace(b'"stage":"ACTIVATED"', b'"stage":"RECEIVED"', 1)
