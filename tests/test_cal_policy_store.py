@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -162,9 +163,18 @@ def test_concurrent_activation_starts_cannot_create_conflicting_pending_attempts
     try:
         first.bootstrap(policy0, bootstrap=True)
         accept_next(first, old, new, policy0)
-        first.start_activation()
-        with pytest.raises(PolicyStoreRejected, match="no accepted inactive policy"):
-            second.start_activation()
+        def attempt(store):
+            try:
+                return ("accepted", store.start_activation())
+            except PolicyStoreRejected as exc:
+                return ("rejected", str(exc))
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            outcomes = list(executor.map(attempt, (first, second)))
+        assert sum(outcome[0] == "accepted" for outcome in outcomes) == 1
+        assert sum(outcome[0] == "rejected" for outcome in outcomes) == 1
+        rejection = next(outcome[1] for outcome in outcomes if outcome[0] == "rejected")
+        assert "activation already pending" in rejection
     finally:
         first.close()
         second.close()
