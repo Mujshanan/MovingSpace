@@ -294,3 +294,26 @@ def test_lost_install_response_is_reconciled_by_polling_same_command(tmp_path):
         assert store.status()["active_epoch"] == 0
     finally:
         store.close()
+
+
+def test_finalization_requires_same_providers_for_both_quorums(tmp_path):
+    store, _, new, _, policy1, activation_id, coordinator = setup_pending(
+        tmp_path / "joint-quorum.sqlite"
+    )
+    try:
+        commands = coordinator.issue_commands()
+        for command in commands[:2]:
+            coordinator.record_receipt(
+                ProviderPolicyReceipt.create(command, "ACTIVATED", new[command.provider_id])
+            )
+        # CAL acknowledgement quorum b+c overlaps the activated set a+b by only one.
+        for provider in ("b", "c"):
+            store.record_activation_acknowledgement(
+                create_activation_ack(activation_id, policy1, provider, new[provider]),
+                trusted_provider_keys=pins(new),
+            )
+        with pytest.raises(PolicyStoreRejected, match="matching provider activation"):
+            coordinator.finalize(activation_id)
+        assert store.get_active_policy().epoch == 0
+    finally:
+        store.close()
