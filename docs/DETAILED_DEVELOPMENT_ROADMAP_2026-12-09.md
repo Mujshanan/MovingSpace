@@ -56,25 +56,25 @@ Python package CI and scoped linting cover `src/movingspace` and `tests`. Legacy
 
 ## 4. Mathematical problem and notation
 
-Let (\theta) be a parameter vector and (d) a declared direction. A parameterized variational problem has:
-- a physical geometry map (Phi_\theta);
-- a pulled-back operator/bilinear form (widehat a_\theta);
-- a load functional (widehatell_\theta);
-- support constraints and affine lifting (g_\theta);
-- a parameter-dependent homogeneous trial subspace (V_h(\theta)).
+Let \(\theta\) be a parameter vector and \(d\) a declared direction. A parameterized variational problem has:
+- a physical geometry map \(\Phi_\theta\);
+- a pulled-back operator or bilinear form \(\widehat a_\theta\);
+- a load functional \(\widehat\ell_\theta\);
+- support constraints and affine lifting \(g_\theta\);
+- a parameter-dependent homogeneous trial subspace \(V_h(\theta)\).
 
-A useful abstract representation is:
+A useful abstract representation is
 \[
-u_\theta \in g_\theta+V(\theta),qquad
+u_\theta \in g_\theta+V(\theta),\qquad
 a_\theta(u_\theta,v)=\ell_\theta(v)
 \]
 for admissible test functions, with the total state and homogeneous correction kept distinct.
 
-The directional derivative is (D_d u), evaluated along (\theta+s d). Every benchmark must state the normalization of (d), admissible perturbation interval and whether the derivative is material/reference or Eulerian/physical.
+The directional derivative is \(D_d u\), evaluated along \(\theta+s d\). Every benchmark must state the normalization of \(d\), the admissible perturbation interval, and whether the derivative is material/reference or Eulerian/physical.
 
 ### Non-negotiable distinctions
 
-1. Geometry mapping (Phi_\theta) is not the same object as trial-space evolution (Psi_\theta).
+1. Geometry mapping \(\Phi_\theta\) is not the same object as trial-space evolution \(\Psi_\theta\).
 2. A basis is not the subspace it spans; basis/gauge motion must not be mistaken for physical subspace motion.
 3. Support/lifting derivatives are separate from homogeneous trial-space derivatives.
 4. State error and sensitivity error are different quantities.
@@ -112,60 +112,66 @@ Next theory tasks:
 
 The theorem is documented analytically under explicit assumptions.
 
-Let ((V,b_0)) be a real Hilbert space, (widehat V_hsubset V) a possibly nonclosed linear subspace, and (W=overline{widehat V_h}) its closure in the (b_0)-norm. Let (\bar\Pi:V\to W) be the orthogonal projection. Define the error (e(t)=widehat y_h(t)-widehat y(t)).
+Let \((V,b_0)\) be a real Hilbert space, \(\widehat V_h\subset V\) a possibly nonclosed linear subspace, and \(W=\overline{\widehat V_h}\) its closure in the \(b_0\)-norm. Let \(\bar\Pi:V\to W\) be the orthogonal projection. Define the error
+\[
+e(t)=\widehat y_h(t)-\widehat y(t).
+\]
 
 Assumptions:
-- **A1:** the pulled-back bounded bilinear forms (widehat b_t) are operator-norm differentiable at zero, with (widehat b_0=b_0);
-- **A2:** (widehat y(t)) and (widehat y_h(t)) are strongly differentiable in (V);
+- **A1:** the pulled-back bounded bilinear forms \(\widehat b_t\) are operator-norm differentiable at zero, with \(\widehat b_0=b_0\).
+- **A2:** \(\widehat y(t)\) and \(\widehat y_h(t)\) are strongly differentiable in \(V\).
 - **A3:** a localized derivative-form bound exists:
-  [
-  |b'_0(u,v_h)|\le \beta |u|_{Omega_V}|v_h|;
-  ]
-  with the continuity needed to extend the estimate to (W);
-- **A4-c:** exact pullback of the moving Galerkin space gives a fixed reference subspace and Galerkin orthogonality for nearby (t).
+  \[
+  |b'_0(u,v_h)|\le \beta\,|u|_{\Omega_V}\,\|v_h\|_{b_0},
+  \]
+  with the continuity needed to extend the estimate to \(W\).
+- **A4-c:** exact pullback of the moving Galerkin space gives a fixed reference subspace and Galerkin orthogonality for nearby \(t\).
 
-Differentiated orthogonality and closure extension yield:
+Differentiated orthogonality and closure extension yield
 \[
-b_0(\dot e,w)=-b'_0(e,w),qquad w\in W.
+b_0(\dot e,w)=-b'_0(e,w),\qquad w\in W.
 \]
-Writing (\bar\Pi\\dot e) for the projection component, one obtains:
+Writing \(\bar\Pi\dot e\) for the projection component, one obtains
 \[
-|\bar\Pi\\dot e|\le \beta,delta_{0,V},
-qquad delta_{0,V}=|e|_{Omega_V}.
+\|\bar\Pi\dot e\|_{b_0}\le \beta\,\delta_{0,V},
+\qquad
+\delta_{0,V}=|e|_{\Omega_V}.
 \]
 The orthogonal complement is controlled by the continuous solution derivative:
 \[
-|(I-\bar\Pi)\dot e|
-=|(I-\bar\Pi)\dot{\widehat y}|
+\|(I-\bar\Pi)\dot e\|_{b_0}
+=
+\|(I-\bar\Pi)\dot{\widehat y}\|_{b_0}
 =\bar\delta_1.
 \]
-Pythagoras gives:
+Pythagoras gives
 \[
 \boxed{
-|\dot e|le
-sqrt{(\beta\delta_{0,V})^2+\bar\delta_1^2}.
+\|\dot e\|_{b_0}
+\le
+\sqrt{(\beta\,\delta_{0,V})^2+\bar\delta_1^2}.
 }
 \]
 
-The closure extension is important because (widehat V_h) need not be closed. Difference quotients of (widehat y_h(t)) lie in (widehat V_h), and strong differentiability plus closedness of (W) places the derivative in (W).
+The closure extension is important because \(\widehat V_h\) need not be closed. Difference quotients of \(\widehat y_h(t)\) lie in \(\widehat V_h\), and strong differentiability plus closedness of \(W\) places the derivative in \(W\).
 
-The theorem is not yet formally Lean-verified. Its constants are not automatically computable certified values. A case-specific (\beta) must be established from the operator derivative and localization assumptions.
+The theorem is not yet formally Lean-verified. Its constants are not automatically computable certified values. A case-specific \(\beta\) must be established from the operator derivative and localization assumptions.
 
 ### 5.4 Moving-domain scalar diffusion specialization
 
-For an orientation-preserving map (T_t:widehatOmega\toOmega(t)), with (F_t=DT_t), (J_t=det F_t>0), and scalar diffusivity (kappa), the pulled-back coefficient is:
+For an orientation-preserving map \(T_t:\widehat\Omega\to\Omega(t)\), with \(F_t=DT_t\), \(J_t=\det F_t>0\), and scalar diffusivity \(\kappa\), the pulled-back coefficient is
 \[
-C_t=kappa(T_t,t)J_tF_t^{-1}F_t^{-T}.
+C_t=\kappa(T_t,t)\,J_t\,F_t^{-1}F_t^{-T}.
 \]
-Both inverse-derivative terms are required when differentiating (C_t). The implementation must check orientation preservation, regularity, coercivity and the declared material/reference convention.
+Both inverse-derivative terms are required when differentiating \(C_t\). The implementation must check orientation preservation, regularity, coercivity and the declared material/reference convention.
 
-For a localized energy seminorm, a candidate derivative-form constant is:
+For a localized energy seminorm, a candidate derivative-form constant is
 \[
 \beta=
-operatorname*{\operatorname*{ess\,sup}}_{widehatOmega_V}
-\left|C_0^{-1/2}C'_0C_0^{-1/2}\rightight\right|_2,
+\operatorname*{ess\,sup}_{\widehat\Omega_V}
+\left\|C_0^{-1/2}C'_0C_0^{-1/2}\right\|_2,
 \]
-provided the derivative coefficient is supported in the declared localization region and (C_0) is uniformly SPD. The support condition is essential; it must not be inferred from a convenient subregion.
+provided the derivative coefficient is supported in the declared localization region and \(C_0\) is uniformly SPD. The support condition is essential; it must not be inferred from a convenient subregion.
 
 The documented manufactured example currently requires the full domain as the active region. Its high-order quadrature and finite-difference benchmark remains pending. No numerical result or certified bound is claimed.
 
