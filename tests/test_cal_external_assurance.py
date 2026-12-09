@@ -209,7 +209,7 @@ def test_ndjson_stdio_round_trip_across_two_processes(tmp_path):
     """)
     admitted_proc = subprocess.run(
         [sys.executable, "-c", child, str(ledger_path), str(artifact_root), verifier_digest],
-        input=json.dumps(admit) + "\\n", text=True, capture_output=True, check=True,
+        input=json.dumps(admit) + "\n", text=True, capture_output=True, check=True,
     )
     assert admitted_proc.stderr == ""
     admitted = json.loads(admitted_proc.stdout)
@@ -233,7 +233,7 @@ def test_ndjson_stdio_round_trip_across_two_processes(tmp_path):
     }
     verified_proc = subprocess.run(
         [sys.executable, "-c", child, str(ledger_path), str(artifact_root), verifier_digest],
-        input=json.dumps(verify) + "\\n", text=True, capture_output=True, check=True,
+        input=json.dumps(verify) + "\n", text=True, capture_output=True, check=True,
     )
     assert verified_proc.stderr == ""
     verified = json.loads(verified_proc.stdout)
