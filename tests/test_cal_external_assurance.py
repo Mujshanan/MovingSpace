@@ -33,6 +33,9 @@ def setup_service(tmp_path):
         files[role] = path
     manifest = VersionManifest("c1", "t1", "m1", "solver-1", "policy-1", "verifier-1")
     attestation = ArtifactAttestation.create(manifest, files)
+    TrussVerifier.verifier_sha256 = next(
+        item.sha256 for item in attestation.artifacts if item.role == "verifier"
+    )
     task = TaskSpec("truss-task-01", "linear_static_truss", {"nodes": 4, "members": 3})
     grants = {
         "host-service": AuthorizationGrant(
