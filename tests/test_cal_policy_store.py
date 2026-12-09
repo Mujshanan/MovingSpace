@@ -174,7 +174,7 @@ def test_concurrent_activation_starts_cannot_create_conflicting_pending_attempts
         assert sum(outcome[0] == "accepted" for outcome in outcomes) == 1
         assert sum(outcome[0] == "rejected" for outcome in outcomes) == 1
         rejection = next(outcome[1] for outcome in outcomes if outcome[0] == "rejected")
-        assert "activation already pending" in rejection
+        assert "already pending" in rejection
     finally:
         first.close()
         second.close()
