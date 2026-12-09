@@ -1,4 +1,8 @@
 import hashlib
+import json
+import subprocess
+import sys
+import textwrap
 
 import pytest
 
@@ -161,3 +165,77 @@ def test_request_id_cannot_be_reused_for_different_content(tmp_path):
     with pytest.raises(ValueError, match="REQUEST_ID_REUSE"):
         service.handle(altered)
     ledger.close()
+
+
+
+def test_ndjson_stdio_round_trip_across_two_processes(tmp_path):
+    service, ledger, admit = setup_service(tmp_path)
+    verifier_digest = TrussVerifier.verifier_sha256
+    ledger_path = ledger.path
+    artifact_root = tmp_path / "trusted"
+    ledger.close()
+
+    child = textwrap.dedent("""
+        import sys
+        from cal import AuthorizationGrant, AuthorizationService, EvidenceLedger, Verdict, VerificationResult
+        from cal.external_assurance import ExternalAssuranceService, serve_stdio
+
+        class ChildVerifier:
+            verifier_id = "test.truss-reference"
+            def __init__(self, digest):
+                self.verifier_sha256 = digest
+            def verify(self, task, output):
+                passed = output.get("displacement") == 0.01 and output.get("member_count") == 3
+                return VerificationResult(
+                    verdict=Verdict.PASS if passed else Verdict.FAIL,
+                    verifier_id=self.verifier_id,
+                    reason="Child-process independent reference check.",
+                    evidence={"member_count": output.get("member_count")},
+                )
+
+        ledger = EvidenceLedger(sys.argv[1])
+        auth = AuthorizationService({
+            "host-service": AuthorizationGrant(
+                "host-service", frozenset({"linear_static_truss"}), frozenset({"execute"})
+            )
+        })
+        service = ExternalAssuranceService(
+            ledger=ledger, authorization=auth, principal_id="host-service",
+            artifact_roots=(sys.argv[2],),
+            verifiers={"test.truss-reference": ChildVerifier(sys.argv[3])},
+        )
+        serve_stdio(service)
+        ledger.close()
+    """)
+    admitted_proc = subprocess.run(
+        [sys.executable, "-c", child, str(ledger_path), str(artifact_root), verifier_digest],
+        input=json.dumps(admit) + "\\n", text=True, capture_output=True, check=True,
+    )
+    assert admitted_proc.stderr == ""
+    admitted = json.loads(admitted_proc.stdout)
+    assert admitted["decision"] == "ADMIT"
+    verify = {
+        "protocol": "cal.external-assurance/1",
+        "request_id": "stdio-verify-1",
+        "operation": "verify_external_result",
+        "payload": {
+            "schema_version": 1,
+            "admission_id": admitted["admission_id"],
+            "binding_hash": admitted["binding_hash"],
+            "execution_result": {
+                "external_system": "openseespy", "adapter_id": "tessera.openseespy",
+                "run_id": "run-1", "status": "SUCCEEDED", "return_code": 0,
+                "output": {"displacement": 0.01, "member_count": 3},
+                "stdout_sha256": hashlib.sha256(b"solver stdout").hexdigest(),
+                "stderr_sha256": hashlib.sha256(b"").hexdigest(),
+            },
+        },
+    }
+    verified_proc = subprocess.run(
+        [sys.executable, "-c", child, str(ledger_path), str(artifact_root), verifier_digest],
+        input=json.dumps(verify) + "\\n", text=True, capture_output=True, check=True,
+    )
+    assert verified_proc.stderr == ""
+    verified = json.loads(verified_proc.stdout)
+    assert verified["decision"] == "PASS"
+    assert verified["ledger"]["closure_valid"] is True
