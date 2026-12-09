@@ -149,7 +149,7 @@ def test_partial_provider_activation_does_not_activate_policy(tmp_path):
                 ProviderPolicyReceipt.create(command, "ACTIVATED", new[command.provider_id])
             )
         add_cal_ack_quorum(store, policy1, new, activation_id)
-        with pytest.raises(PolicyStoreRejected, match="remote provider activation quorum"):
+        with pytest.raises(PolicyStoreRejected, match="matching provider activation"):
             coordinator.finalize(activation_id)
         assert store.get_active_policy().epoch == 0
     finally:
