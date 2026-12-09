@@ -12,6 +12,10 @@ from .multi_anchor import (
     MultiAnchorHTTPClient, MultiProviderEvidenceRecoveryResult,
     restore_multi_provider_evidence_export, verify_multi_provider_recovery_export,
 )
+from .provider_policy import (
+    ProviderPolicyAdapter, ProviderPolicyCommand, ProviderPolicyCoordinator,
+    ProviderPolicyReceipt, verify_provider_command, verify_provider_receipt,
+)
 from .policy_store import (
     ActivationAcknowledgement, PolicyStoreRejected, WitnessPolicyStore,
     create_activation_ack,
@@ -50,6 +54,8 @@ __all__ = [
     "AdapterCapabilities", "AnchorHTTPClient", "AnchorRejected", "AnchorStore",
     "MultiAnchorHTTPClient", "MultiProviderEvidenceRecoveryResult",
     "restore_multi_provider_evidence_export", "verify_multi_provider_recovery_export",
+    "ProviderPolicyAdapter", "ProviderPolicyCommand", "ProviderPolicyCoordinator",
+    "ProviderPolicyReceipt", "verify_provider_command", "verify_provider_receipt",
     "ActivationAcknowledgement", "PolicyStoreRejected", "WitnessPolicyStore",
     "create_activation_ack",
     "PolicyRejected", "PolicyTransition", "WitnessPolicy",

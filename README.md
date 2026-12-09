@@ -226,3 +226,10 @@ CAL-016 adds a separate SQLite-backed WitnessPolicyStore for the CAL-015 witness
 The store uses SQLite transactions, WAL and synchronous commits for local crash consistency. It is not WORM storage: a privileged actor able to replace the database, disable triggers and rewrite the complete history is outside the local tamper-evidence guarantee. Retain exported histories and trust pins independently.
 
 The activation threshold is a local governance rule backed by provider signatures. CAL does not yet install policy remotely or perform a distributed atomic commit across provider services. Operators/integrations must deliver the exact policy and activation ID to providers and collect their signed acknowledgements. This is not distributed consensus, BFT, proof of provider independence, trusted timestamping, or guaranteed availability.
+
+
+### CAL-017 — provider policy distribution and reconciliation
+
+CAL-017 adds canonical provider installation commands and signed RECEIVED/ACTIVATED receipts, bound to an activation ID, policy epoch/digest, predecessor digest and provider key identity. Commands and receipts are retained in the CAL-016 hash-chained policy event history. Retries reuse the same command digest; delayed receipts are reconciled after restart. The prior policy remains active until the same provider set meets both the ACTIVATED receipt and CAL-016 acknowledgement thresholds. Provider adapters must implement durable idempotency; timeouts remain unknown/pending and never count as success.
+
+This is not distributed consensus, global atomic commit, BFT, proof of provider independence, guaranteed availability, or proof that an unresponsive provider installed a policy. See `docs/CAL_017_PROVIDER_POLICY_RECONCILIATION.md`.
