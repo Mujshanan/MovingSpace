@@ -84,6 +84,7 @@ def test_dual_quorum_acceptance_and_monotonic_epoch_reject_stale_replay(tmp_path
             )
         assert store.status()["accepted_epoch"] == 1
         assert store.status()["active_epoch"] == 0
+        assert store.status()["activation_status"] == "ACCEPTED_PENDING_ACTIVATION"
 
 
 def test_partial_activation_survives_restart_and_old_policy_stays_active(tmp_path):
@@ -120,6 +121,9 @@ def test_partial_activation_survives_restart_and_old_policy_stays_active(tmp_pat
         assert activated.digest == policy1.digest
         assert reopened.status()["active_epoch"] == 1
         assert reopened.status()["activation_status"] == "ACTIVE"
+    with WitnessPolicyStore(path) as after_restart:
+        assert after_restart.status()["active_epoch"] == 1
+        assert after_restart.status()["accepted_digest"] == policy1.digest
 
 
 def test_activation_rejects_stale_duplicate_and_untrusted_acknowledgements(tmp_path):
@@ -281,3 +285,55 @@ def test_policy_history_rejects_empty_truncated_and_untrusted_genesis(tmp_path):
             raw, trusted_genesis_policy=other,
             trusted_provider_keys_by_digest={},
         )
+
+
+
+def test_epoch_specific_trust_pins_enforce_historical_key_revocation(tmp_path):
+    old = {name: Ed25519Signer.generate() for name in ("a", "b", "c")}
+    new = {name: Ed25519Signer.generate() for name in ("a", "b", "c")}
+    policy0 = make_policy(old)
+    policy1, transition = make_transition(old, new, policy0)
+    path = tmp_path / "policy.sqlite"
+    with WitnessPolicyStore(path) as store:
+        store.bootstrap(policy0, bootstrap=True)
+        store.accept_transition(
+            transition, trusted_old_keys=pins(old), trusted_new_keys=pins(new)
+        )
+        activation_id = store.start_activation()
+        ack = create_activation_ack(activation_id, policy1, "a", new["a"])
+        store.record_activation_acknowledgement(
+            ack, trusted_provider_keys=pins(new)
+        )
+        exported = store.export_history()
+    trust = {policy0.digest: pins(old), policy1.digest: pins(new)}
+    assert WitnessPolicyStore.verify_history(
+        exported, trusted_genesis_policy=policy0,
+        trusted_provider_keys_by_digest=trust,
+    )["valid"]
+    revoked_new_epoch = pins(new)
+    revoked_new_epoch["a"] = {}
+    with pytest.raises(PolicyStoreRejected, match="untrusted or revoked"):
+        WitnessPolicyStore.verify_history(
+            exported, trusted_genesis_policy=policy0,
+            trusted_provider_keys_by_digest={
+                policy0.digest: pins(old),
+                policy1.digest: revoked_new_epoch,
+            },
+        )
+
+
+def test_restore_rejects_tampered_history_before_creating_destination(tmp_path):
+    signers = {name: Ed25519Signer.generate() for name in ("a", "b", "c")}
+    policy = make_policy(signers)
+    source = tmp_path / "source.sqlite"
+    with WitnessPolicyStore(source) as store:
+        store.bootstrap(policy, bootstrap=True)
+        exported = store.export_history()
+    destination = tmp_path / "recovery.sqlite"
+    with pytest.raises(PolicyStoreRejected, match="canonical JSON"):
+        WitnessPolicyStore.restore_history(
+            destination, exported + b" ",
+            trusted_genesis_policy=policy,
+            trusted_provider_keys_by_digest={},
+        )
+    assert not destination.exists()
