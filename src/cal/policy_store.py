@@ -208,6 +208,8 @@ def _apply_event(state: dict[str, Any], event_type: str, payload: Mapping[str, A
         command = payload.get("command")
         if not isinstance(command, dict):
             raise PolicyStoreRejected("provider command record is incomplete")
+        from .provider_policy import ProviderPolicyCommand
+        ProviderPolicyCommand.from_dict(command)
         provider = command.get("provider_id")
         if (
             command.get("activation_id") != pending["activation_id"]
