@@ -6,13 +6,13 @@ CAL-016 provides durable local policy acceptance and a threshold-acknowledged ac
 
 ## Command contract
 
-Each provider receives a canonical command bound to:
+Each provider receives a canonical command carrying the full new policy payload and CAL-015 dual-quorum transition proof, and bound to:
 - activation ID and policy epoch;
 - exact policy digest and predecessor digest;
 - provider identity and the key ID pinned in that policy;
 - schema and purpose identifiers.
 
-The command digest is the idempotency key. Re-delivery of the same activation uses the same command and digest. A changed command for the same provider/activation is rejected.
+The provider can independently validate the old/new quorum signatures against its trusted previous policy and epoch-specific provider-key pins before installation. The command digest is the idempotency key. Re-delivery of the same activation uses the same command and digest. A changed command for the same provider/activation is rejected.
 
 ## Receipt contract
 
