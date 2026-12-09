@@ -240,3 +240,12 @@ This is not distributed consensus, global atomic commit, BFT, proof of provider 
 CAL-018 adds a file-backed SQLite provider state store, a reference WSGI endpoint, and a concrete `urllib` HTTP adapter for CAL-017. The provider durably records the exact command and a signed RECEIVED receipt before activation; installation and the signed ACTIVATED receipt are committed together. A restart can resume the same command without changing its activation ID or digest. Changed payloads, stale predecessor policies, wrong provider identities and invalid transition proofs fail closed. Historical receipts remain verifiable across key rotation when epoch-specific provider pins are retained by policy digest.
 
 The reference HTTP app supports installation and receipt polling, bounded request/response bodies, explicit timeouts and an optional authorization callback. It is not a hardened public service: production use requires authenticated TLS, secure key custody, host/database protection and independent backups. SQLite is not WORM storage; provider signatures do not prove provider honesty or independence. See [CAL-018 reference provider adapter](docs/CAL_018_REFERENCE_PROVIDER_ADAPTER.md).
+
+
+### CAL-019 — signed provider backup and anti-rollback restore
+
+CAL-019 adds a portable SQLite backup snapshot and Ed25519-signed manifest binding the exact database bytes, provider identity, active policy epoch/digest and retained command count. Verification checks the manifest signature, database SHA-256, SQLite integrity, policy digest and manifest/database consistency. Restore writes to a new destination atomically and refuses to overwrite an existing database.
+
+Anti-rollback is conditional on an independently retained latest-manifest digest and minimum sequence supplied to restore. The signed sequence and predecessor digest are metadata; a signer or administrator who can replace both the backup and the external pin is outside this guarantee. Keep the latest manifest digest/sequence in a separately administered anchor or offline recovery record. Do not store the only copy beside the provider database.
+
+The backup API uses SQLite's online backup mechanism to obtain a consistent snapshot, including committed WAL state. A database without its matching signed manifest is incomplete and must not be restored. See [CAL-019 provider backup and disaster recovery](docs/CAL_019_PROVIDER_BACKUP_ANTI_ROLLBACK.md).
