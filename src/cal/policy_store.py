@@ -164,6 +164,7 @@ def _apply_event(state: dict[str, Any], event_type: str, payload: Mapping[str, A
         ):
             raise PolicyStoreRejected("accepted policy history contains a stale, skipped, or forked epoch")
         state["accepted"] = policy
+        state["accepted_transition"] = transition.to_dict()
     elif event_type == "ACTIVATION_STARTED":
         if accepted is None or pending is not None or active is None:
             raise PolicyStoreRejected("activation cannot start: no accepted inactive policy is available or an activation is already pending")
@@ -267,7 +268,7 @@ def _apply_event(state: dict[str, Any], event_type: str, payload: Mapping[str, A
 
 
 def _empty_state() -> dict[str, Any]:
-    return {"sequence": 0, "accepted": None, "active": None, "pending": None}
+    return {"sequence": 0, "accepted": None, "active": None, "pending": None, "accepted_transition": None}
 
 
 class WitnessPolicyStore:
