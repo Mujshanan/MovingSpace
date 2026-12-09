@@ -5,8 +5,8 @@ continuous bound. Quadrature and finite-difference errors are not enclosed.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
 import math
+from dataclasses import asdict, dataclass
 
 import numpy as np
 import numpy.typing as npt
