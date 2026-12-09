@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import sqlite3
 import threading
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
+from urllib.request import urlopen
 from dataclasses import replace
 from wsgiref.simple_server import make_server
 
@@ -188,3 +189,63 @@ def test_http_reference_endpoint_requires_auth_when_configured(tmp_path):
         server.shutdown()
         thread.join(timeout=2.0)
         server.server_close()
+
+
+
+def test_invalid_dual_quorum_proof_is_rejected_before_receipt(tmp_path):
+    store, command, policy0, policy1, old, new = setup_provider(tmp_path)
+    partial = create_policy_transition(
+        policy0, policy1, old_signers={"a": old["a"]}, new_signers={"a": new["a"]}
+    )
+    invalid = replace(command, transition=partial.to_dict())
+    with pytest.raises(PolicyStoreRejected):
+        store.receive(invalid)
+    assert store.status()["active_epoch"] == 0
+    assert store.get_receipt(command.activation_id, invalid.command_digest) is None
+
+
+def test_lost_http_response_after_commit_is_reconciled_by_same_command(tmp_path):
+    store, command, _, policy1, _, _ = setup_provider(tmp_path)
+    app = ProviderPolicyWSGIApp(store)
+    server = make_server("127.0.0.1", 0, app)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    def lose_response_after_provider_commit(request, timeout):
+        with urlopen(request, timeout=timeout) as response:
+            response.read()
+        raise URLError("simulated response loss after provider commit")
+
+    try:
+        interrupted = HTTPProviderPolicyAdapter(
+            f"http://127.0.0.1:{server.server_port}",
+            timeout=2.0,
+            opener=lose_response_after_provider_commit,
+        )
+        with pytest.raises(URLError):
+            interrupted.install_policy(command)
+        assert store.status()["active_epoch"] == policy1.epoch
+
+        recovered = HTTPProviderPolicyAdapter(
+            f"http://127.0.0.1:{server.server_port}", timeout=2.0
+        )
+        receipt = recovered.get_policy_receipt(command)
+        assert receipt is not None and receipt.stage == "ACTIVATED"
+        assert recovered.install_policy(command) == receipt
+    finally:
+        server.shutdown()
+        thread.join(timeout=2.0)
+        server.server_close()
+
+
+def test_unavailable_http_provider_remains_an_error(tmp_path):
+    _, command, _, _, _, _ = setup_provider(tmp_path)
+
+    def unavailable(request, timeout):
+        raise URLError("provider unavailable")
+
+    adapter = HTTPProviderPolicyAdapter(
+        "http://127.0.0.1:1", timeout=0.2, opener=unavailable
+    )
+    with pytest.raises(URLError, match="provider unavailable"):
+        adapter.install_policy(command)
