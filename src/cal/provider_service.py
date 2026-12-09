@@ -23,7 +23,7 @@ from .provider_policy import (
     verify_provider_command,
 )
 from .policy_store import PolicyStoreRejected
-from .witness_policy import WitnessPolicy
+from .witness_policy import PolicyRejected, WitnessPolicy
 
 
 def _receipt_from_dict(data: Mapping[str, Any]) -> ProviderPolicyReceipt:
@@ -160,13 +160,18 @@ class ProviderPolicyStateStore:
                     connection.commit()
                     return _receipt_from_dict(json.loads(existing[2]))
                 previous = self._load_policy(connection)
-                verify_provider_command(
-                    cmd,
-                    previous_policy=previous,
-                    provider_id=self.provider_id,
-                    trusted_old_keys=self.trusted_old_keys,
-                    trusted_new_keys=self.trusted_new_keys,
-                )
+                try:
+                    verify_provider_command(
+                        cmd,
+                        previous_policy=previous,
+                        provider_id=self.provider_id,
+                        trusted_old_keys=self.trusted_old_keys,
+                        trusted_new_keys=self.trusted_new_keys,
+                    )
+                except PolicyStoreRejected:
+                    raise
+                except PolicyRejected as exc:
+                    raise PolicyStoreRejected(f"provider command proof rejected: {exc}") from exc
                 receipt = ProviderPolicyReceipt.create(cmd, "RECEIVED", self.signer)
                 connection.execute(
                     "INSERT INTO provider_commands(provider_id, activation_id, command_digest, command_json, stage, receipt_json) VALUES(?, ?, ?, ?, 'RECEIVED', ?)",
@@ -201,13 +206,18 @@ class ProviderPolicyStateStore:
                     return _receipt_from_dict(json.loads(row[3]))
                 persisted = ProviderPolicyCommand.from_dict(json.loads(row[1]))
                 previous = self._load_policy(connection)
-                policy = verify_provider_command(
-                    persisted,
-                    previous_policy=previous,
-                    provider_id=self.provider_id,
-                    trusted_old_keys=self.trusted_old_keys,
-                    trusted_new_keys=self.trusted_new_keys,
-                )
+                try:
+                    policy = verify_provider_command(
+                        persisted,
+                        previous_policy=previous,
+                        provider_id=self.provider_id,
+                        trusted_old_keys=self.trusted_old_keys,
+                        trusted_new_keys=self.trusted_new_keys,
+                    )
+                except PolicyStoreRejected:
+                    raise
+                except PolicyRejected as exc:
+                    raise PolicyStoreRejected(f"provider command proof rejected: {exc}") from exc
                 receipt = ProviderPolicyReceipt.create(persisted, "ACTIVATED", self.signer)
                 connection.execute(
                     "UPDATE provider_state SET policy_json = ?, policy_digest = ? WHERE singleton = 1",
