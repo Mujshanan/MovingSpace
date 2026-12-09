@@ -9,13 +9,12 @@ import hashlib
 import json
 import sys
 import uuid
-from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Mapping, Protocol
 
 from .attestation import ArtifactAttestation
 from .contracts import TaskSpec, Verdict, content_hash
-from .governance import AuthorizationGrant, AuthorizationService, VersionManifest
+from .governance import AuthorizationEvent, AuthorizationGrant, AuthorizationService, VersionManifest
 from .ledger import EvidenceLedger
 
 PROTOCOL = "cal.external-assurance/1"
@@ -48,7 +47,29 @@ class ExternalAssuranceService:
         self.artifact_roots = tuple(Path(p).resolve() for p in artifact_roots)
         self.verifiers = dict(verifiers)
         self._responses: dict[str, tuple[str, dict[str, Any]]] = {}
+        self._restore_authorization_events()
         self._load_responses()
+
+    def _restore_authorization_events(self) -> None:
+        restored: list[AuthorizationEvent] = []
+        for event in self.ledger.replay():
+            if event.event_type == "cal.authorization":
+                restored.append(AuthorizationEvent(**dict(event.payload)))
+        previous = None
+        for index, event in enumerate(restored):
+            unsigned = {
+                "sequence": event.sequence, "task_id": event.task_id,
+                "operation": event.operation, "input_hash": event.input_hash,
+                "manifest_hash": event.manifest_hash, "principal_id": event.principal_id,
+                "action": event.action, "scope": event.scope, "authorized": event.authorized,
+                "reason": event.reason, "previous_event_hash": event.previous_event_hash,
+            }
+            if event.sequence != index or event.previous_event_hash != previous:
+                raise RuntimeError("persisted CAL authorization chain is discontinuous")
+            if content_hash(unsigned) != event.event_hash:
+                raise RuntimeError("persisted CAL authorization event hash is invalid")
+            previous = event.event_hash
+        self.authorization._events.extend(restored)
 
     def _load_responses(self) -> None:
         # Idempotency records are persisted as ledger events, so a process restart
@@ -248,13 +269,26 @@ class ExternalAssuranceService:
         integrity = self.ledger.verify()
         if not integrity.valid:
             return {"ok": False, "decision": "ABSTAIN", "error_code": "LEDGER_INVALID"}
+        run_events = [
+            item for item in self.ledger.replay(aggregate_id=admission_id)
+            if item.event_type in {"cal.external.admitted", "cal.external.verified"}
+        ]
+        closure_valid = (
+            integrity.valid and len(run_events) == 2
+            and run_events[0].event_type == "cal.external.admitted"
+            and run_events[1].event_type == "cal.external.verified"
+            and run_events[1].payload.get("binding_hash") == binding["binding_hash"]
+            and run_events[1].payload.get("result_hash") == result_hash
+        )
+        if not closure_valid:
+            return {"ok": False, "decision": "ABSTAIN", "error_code": "RUN_CLOSURE_INVALID"}
         return {
             "ok": True, "decision": verdict.value, "admission_id": admission_id,
             "binding_hash": payload["binding_hash"], "result_hash": result_hash,
             "verdict": {"verdict": verdict.value, "verifier_id": binding["verifier_id"],
                         "reason": reason, "evidence": evidence},
             "ledger": {"sequence": event.sequence, "event_hash": event.event_hash,
-                       "closure_valid": True},
+                       "closure_valid": closure_valid},
         }
 
 
