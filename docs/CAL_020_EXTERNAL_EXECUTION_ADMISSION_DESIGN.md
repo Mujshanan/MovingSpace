@@ -70,7 +70,7 @@ A successful execution status, a producer-supplied PASS, an artifact hash, or an
 
 ## 6. Authorization and identity boundary
 
-The core uses an explicit CAL authorization grant scoped to the external-admission action and project/execution context. It records the resulting authorization event in the ledger and binds it to the request digest.
+The core uses the existing AuthorizationService with operation `external_execution.admit`, action `admit_external_execution`, and exact scope `project:<project_id>:operation:<request.operation>`. This uses the existing service's actual grant checks (operation and scope) to authorize the admission action for the specific project and underlying operation. It records the resulting authorization event in the ledger and binds it to the request digest.
 
 The core does not authenticate a network caller. In-process callers must supply a principal context from a trusted host boundary. The future sidecar must authenticate callers (for example, mutually authenticated transport or an equivalent deployment control), map the authenticated identity to a CAL principal, and never trust a principal ID asserted only inside untrusted JSON.
 
@@ -79,7 +79,7 @@ The core does not authenticate a network caller. In-process callers must supply 
 The request ID is an idempotency key:
 - Repeating the exact same canonical request/result digest returns the original decision and decision ID without appending a second assurance closure.
 - Reusing a request ID with a different request or result digest is rejected and must not overwrite the original decision.
-- Execution IDs are bound to the request and project context. The same execution ID cannot be silently rebound to different request content.
+- Execution IDs are bound to the request and project context. The same execution ID cannot be silently rebound to different request content, even under a different request ID.
 - Ledger replay is used to detect prior request/decision events; the existing ledger chain remains the authoritative event order.
 
 ## 8. Evidence and closure
