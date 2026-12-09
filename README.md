@@ -75,6 +75,7 @@ ruff check .
 ## Project documents
 
 - [Repository map and governance](docs/REPOSITORY_MAP.md)
+- [Detailed research development roadmap (2026-12-09)](docs/DETAILED_DEVELOPMENT_ROADMAP_2026-12-09.md)
 
 - [Research scope](docs/RESEARCH_SCOPE.md)
 - [Architecture](docs/ARCHITECTURE.md)
