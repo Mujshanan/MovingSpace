@@ -96,6 +96,20 @@ def test_external_admission_and_verification_are_durable_and_single_use(tmp_path
     assert admitted["decision"] == "ADMIT"
     assert service.handle(admit) == admitted  # byte-identical request idempotency
 
+    # Reconstruct the service over the same durable ledger, as after process restart.
+    from cal import AuthorizationGrant, AuthorizationService
+    restored_auth = AuthorizationService({
+        "host-service": AuthorizationGrant(
+            "host-service", frozenset({"linear_static_truss"}), frozenset({"execute"})
+        )
+    })
+    restored = ExternalAssuranceService(
+        ledger=ledger, authorization=restored_auth, principal_id="host-service",
+        artifact_roots=(tmp_path / "trusted",),
+        verifiers={TrussVerifier.verifier_id: TrussVerifier()},
+    )
+    assert restored.handle(admit) == admitted
+
     verify = {
         "protocol": "cal.external-assurance/1",
         "request_id": "verify-request-1",
@@ -113,11 +127,11 @@ def test_external_admission_and_verification_are_durable_and_single_use(tmp_path
             },
         },
     }
-    verified = service.handle(verify)
+    verified = restored.handle(verify)
     assert verified["decision"] == "PASS"
     assert verified["ledger"]["closure_valid"] is True
     replay = dict(verify, request_id="verify-request-2")
-    assert service.handle(replay)["error_code"] == "ADMISSION_ALREADY_CONSUMED"
+    assert restored.handle(replay)["error_code"] == "ADMISSION_ALREADY_CONSUMED"
     assert ledger.verify().valid
     ledger.close()
 
