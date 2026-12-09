@@ -21,6 +21,7 @@ from .provider_policy import (
     ProviderPolicyCommand,
     ProviderPolicyReceipt,
     verify_provider_command,
+    verify_provider_receipt,
 )
 from .policy_store import PolicyStoreRejected
 from .witness_policy import PolicyRejected, WitnessPolicy
@@ -141,6 +142,23 @@ class ProviderPolicyStateStore:
             raise PolicyStoreRejected("provider policy state failed digest verification")
         return policy
 
+    def _verify_stored_command(self, row: tuple[Any, ...]) -> tuple[ProviderPolicyCommand, ProviderPolicyReceipt]:
+        command = ProviderPolicyCommand.from_dict(json.loads(row[1]))
+        if command.command_digest != row[0] or command.provider_id != self.provider_id:
+            raise PolicyStoreRejected("durable provider command digest or identity mismatch")
+        receipt = _receipt_from_dict(json.loads(row[3]))
+        if receipt.stage != row[2]:
+            raise PolicyStoreRejected("durable provider receipt stage conflicts with command state")
+        policy = _policy_from_payload(command.policy_payload)
+        trusted_keys: dict[str, dict[str, bytes]] = {}
+        for source in (self.trusted_old_keys, self.trusted_new_keys):
+            for provider, keys in source.items():
+                trusted_keys.setdefault(provider, {}).update(keys)
+        verify_provider_receipt(
+            receipt, policy=policy, trusted_provider_keys=trusted_keys, command=command
+        )
+        return command, receipt
+
     def receive(self, command: ProviderPolicyCommand | Mapping[str, Any]) -> ProviderPolicyReceipt:
         """Validate and durably record a command before acknowledging RECEIVED."""
         cmd = command if isinstance(command, ProviderPolicyCommand) else ProviderPolicyCommand.from_dict(command)
@@ -151,14 +169,15 @@ class ProviderPolicyStateStore:
             connection.execute("BEGIN IMMEDIATE")
             try:
                 existing = connection.execute(
-                    "SELECT command_digest, stage, receipt_json FROM provider_commands WHERE provider_id = ? AND activation_id = ?",
+                    "SELECT command_digest, command_json, stage, receipt_json FROM provider_commands WHERE provider_id = ? AND activation_id = ?",
                     (self.provider_id, cmd.activation_id),
                 ).fetchone()
                 if existing is not None:
                     if existing[0] != cmd.command_digest:
                         raise PolicyStoreRejected("activation ID already exists with a different command digest")
+                    _, existing_receipt = self._verify_stored_command(existing)
                     connection.commit()
-                    return _receipt_from_dict(json.loads(existing[2]))
+                    return existing_receipt
                 previous = self._load_policy(connection)
                 try:
                     verify_provider_command(
@@ -201,10 +220,10 @@ class ProviderPolicyStateStore:
                 ).fetchone()
                 if row is None or row[0] != cmd.command_digest:
                     raise PolicyStoreRejected("provider activation requires the exact durably received command")
+                persisted, stored_receipt = self._verify_stored_command(row)
                 if row[2] == "ACTIVATED":
                     connection.commit()
-                    return _receipt_from_dict(json.loads(row[3]))
-                persisted = ProviderPolicyCommand.from_dict(json.loads(row[1]))
+                    return stored_receipt
                 previous = self._load_policy(connection)
                 try:
                     policy = verify_provider_command(
@@ -243,21 +262,26 @@ class ProviderPolicyStateStore:
     ) -> ProviderPolicyReceipt | None:
         with closing(self._connect()) as connection:
             row = connection.execute(
-                "SELECT command_digest, receipt_json FROM provider_commands WHERE provider_id = ? AND activation_id = ?",
+                "SELECT command_digest, command_json, stage, receipt_json FROM provider_commands WHERE provider_id = ? AND activation_id = ?",
                 (self.provider_id, activation_id),
             ).fetchone()
-        if row is None or row[0] != command_digest:
-            return None
-        return _receipt_from_dict(json.loads(row[1]))
+            if row is None or row[0] != command_digest:
+                return None
+            _, receipt = self._verify_stored_command(row)
+            return receipt
 
     def status(self) -> dict[str, Any]:
         with closing(self._connect()) as connection:
             policy = self._load_policy(connection)
             rows = connection.execute(
-                "SELECT stage, COUNT(*) FROM provider_commands WHERE provider_id = ? GROUP BY stage",
+                "SELECT command_digest, command_json, stage, receipt_json FROM provider_commands WHERE provider_id = ?",
                 (self.provider_id,),
             ).fetchall()
-        counts = {stage: count for stage, count in rows}
+            for row in rows:
+                self._verify_stored_command(row)
+        counts: dict[str, int] = {}
+        for row in rows:
+            counts[row[2]] = counts.get(row[2], 0) + 1
         return {
             "provider_id": self.provider_id,
             "active_epoch": policy.epoch,
