@@ -1,6 +1,7 @@
 import MovingSpaceFormal.GHRS
 import MovingSpaceFormal.GHRS.CappedSlack
 import MovingSpaceFormal.GHRS.MultiStage
+import MovingSpaceFormal.Paper0.T57BExactIncrementalClosure
 
 import ASTT_CRT_GHRS_SCALE.UnifiedASTTTheorem
 import ASTT_CRT_GHRS_SCALE.CertifiedReuseStep
