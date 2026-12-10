@@ -58,14 +58,16 @@ Payload:
       "protocol":"cal.external-assurance/1",
       "request_id":"uuid",
       "operation":"verify_external_result",
-      "payload":{"schema_version":1,"admission_id":"<opaque-id>","binding_hash":"<sha256>","execution_result":{"external_system":"openseespy","adapter_id":"tessera.openseespy","run_id":"run-001","status":"SUCCEEDED","return_code":0,"output":{},"stdout_sha256":"<sha256>","stderr_sha256":"<sha256>"}}
+      "payload":{"schema_version":1,"admission_id":"<opaque-id>","binding_hash":"<sha256>","execution_result":{"project_id":"p1","revision_id":"r7","run_id":"run-001","external_system":"openseespy","adapter_id":"tessera.openseespy","adapter_version":"0.1.0","operation":"linear_static_truss","input_hash":"<sha256>","model_fingerprint":"<sha256>","status":"SUCCEEDED","return_code":0,"output":{},"stdout_sha256":"<caller-asserted-sha256>","stderr_sha256":"<caller-asserted-sha256>"}}
     }
 
 Rules:
 
+- Every result must repeat the complete admitted run identity: project_id, revision_id, run_id, external_system, adapter_id, adapter_version, operation, input_hash, and model_fingerprint. CAL compares every field to the admission record before invoking the verifier; missing or mismatched fields return ABSTAIN.
 - Admission is single-use and bound to project, immutable revision, run, input/model fingerprints, manifest, authorization, artifact set, external system, adapter, and verifier digest.
 - Unknown, expired, consumed, or mismatched admission returns ABSTAIN and a durable failure event.
-- CAL invokes only the pre-registered independent verifier. Never trust a caller-supplied verdict, verifier result, or evidence.
+- CAL invokes only the pre-registered independent verifier. The returned verifier_id must equal the digest-pinned registered verifier identity. Never trust a caller-supplied verdict, verifier result, or evidence.
+- stdout_sha256 and stderr_sha256 in protocol v1 are caller-reported metadata only. CAL does not independently verify these digests unless the corresponding log bytes are supplied as content-addressed artifacts and checked against the manifest; they must not be represented as independently verified log evidence.
 - PASS requires external status SUCCEEDED and every configured numerical/engineering predicate to pass. Process success alone is not a CAL PASS.
 - Persist result digest, verifier identity/digest, verdict/evidence, admission consumption, and closure before responding. Ledger failure or invalid closure means no PASS.
 - A corrected or repeated solver run requires a new run ID and new admission.
