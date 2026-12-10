@@ -249,9 +249,21 @@ class ExternalAssuranceService:
         if payload.get("binding_hash") != admission.payload["binding_hash"]:
             return {"ok": False, "decision": "ABSTAIN", "error_code": "BINDING_HASH_MISMATCH"}
         result = payload["execution_result"]
-        if any(result.get(key) != binding.get(expected) for key, expected in (
-            ("external_system", "external_system"), ("adapter_id", "adapter_id"), ("run_id", "run_id")
-        )):
+        identity_fields = (
+            ("project_id", "project_id"),
+            ("revision_id", "revision_id"),
+            ("run_id", "run_id"),
+            ("external_system", "external_system"),
+            ("adapter_id", "adapter_id"),
+            ("adapter_version", "adapter_version"),
+            ("operation", "operation"),
+            ("input_hash", "input_hash"),
+            ("model_fingerprint", "model_fingerprint"),
+        )
+        if any(
+            key not in result or result.get(key) != binding.get(expected)
+            for key, expected in identity_fields
+        ):
             return {"ok": False, "decision": "ABSTAIN", "error_code": "RESULT_IDENTITY_MISMATCH"}
         prior = [
             e for e in self.ledger.replay(aggregate_id=admission_id)
@@ -271,6 +283,21 @@ class ExternalAssuranceService:
             if not isinstance(output, dict):
                 return {"ok": False, "decision": "ABSTAIN", "error_code": "OUTPUT_NOT_OBJECT"}
             verified = verifier.verify(task, output)
+            if getattr(verified, "verifier_id", None) != binding["verifier_id"]:
+                return {
+                    "ok": False, "decision": "ABSTAIN",
+                    "error_code": "VERIFIER_IDENTITY_MISMATCH",
+                }
+            if not isinstance(verified.verdict, Verdict):
+                return {
+                    "ok": False, "decision": "ABSTAIN",
+                    "error_code": "VERIFIER_RESULT_INVALID",
+                }
+            if not isinstance(verified.reason, str) or not isinstance(verified.evidence, Mapping):
+                return {
+                    "ok": False, "decision": "ABSTAIN",
+                    "error_code": "VERIFIER_RESULT_INVALID",
+                }
             verdict, reason, evidence = verified.verdict, verified.reason, dict(verified.evidence)
         result_hash = content_hash(result)
         event = self.ledger.append(
