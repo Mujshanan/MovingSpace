@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CAL External Assurance Sidecar v1 request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol",
+    "request_id",
+    "operation",
+    "payload"
+  ],
+  "properties": {
+    "protocol": {
+      "const": "cal.external-assurance/1"
+    },
+    "request_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "operation": {
+      "enum": [
+        "admit_execution",
+        "verify_external_result"
+      ]
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "$comment": "This envelope schema is intentionally paired with semantic validation in the sidecar. Nested CAL records must be validated against the exact typed CAL dataclasses and cross-field invariants; JSON Schema alone is not the trust boundary."
+}
