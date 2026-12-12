@@ -1,5 +1,5 @@
 import Mathlib.Analysis.InnerProductSpace.Basic
-import MovingSpaceFormal.ClosureExtension
+import ClosureExtension
 
 /-! PEDAT-V04A terminal Hilbert-space norm aggregation lemmas. -/
 
