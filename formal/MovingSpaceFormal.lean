@@ -3,6 +3,7 @@ import ClosureExtension
 import ClosedLimit
 import ProjectionDecomposition
 import CanonicalProjection
+import MovingSpaceResidual
 
 /-! PEDAT-V04A terminal Hilbert-space norm aggregation lemmas. -/
 
