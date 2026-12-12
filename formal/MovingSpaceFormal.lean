@@ -6,6 +6,7 @@ import CanonicalProjection
 import MovingSpaceResidual
 import NormalVelocity
 import DifferentiatedProjection
+import AnalyticProductRules
 
 /-! PEDAT-V04A terminal Hilbert-space norm aggregation lemmas. -/
 
