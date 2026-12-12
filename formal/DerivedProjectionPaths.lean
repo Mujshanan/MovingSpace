@@ -75,4 +75,20 @@ theorem derive_moving_subspace_error_identity
   exact moving_subspace_error_identity
     (P t).toLinearMap P'.toLinearMap (u t) u' y' hkin
 
+/--
+If x belongs to the reference range of P, differentiated idempotence
+forces the velocity P' x into the kernel of P.
+-/
+theorem derive_projection_velocity_is_normal
+    (P : ℝ → E →L[ℝ] E) (P' : E →L[ℝ] E) (t : ℝ) (x : E)
+    (hP : HasStrictDerivAt P P' t)
+    (hid : ∀ s, P s ∘L P s = P s)
+    (hPx : P t x = x) :
+    P t (P' x) = 0 := by
+  have hop := derive_differentiated_idempotence P P' t hP hid
+  have hpoint : P' (P t x) + P t (P' x) = P' x :=
+    congrFun (congrArg (fun L : E →L[ℝ] E => L x) hop)
+  rw [hPx] at hpoint
+  exact add_left_cancel hpoint
+
 end MovingSpaceFormal
