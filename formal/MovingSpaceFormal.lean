@@ -2,6 +2,7 @@ import Mathlib.Analysis.InnerProductSpace.Basic
 import ClosureExtension
 import ClosedLimit
 import ProjectionDecomposition
+import CanonicalProjection
 
 /-! PEDAT-V04A terminal Hilbert-space norm aggregation lemmas. -/
 
