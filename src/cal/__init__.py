@@ -53,11 +53,13 @@ from .runtime import RuntimeAttestation, RuntimeFileMeasurement, RuntimeVerifica
 from .supervisor import (
     BundleFile, ExecutionBundle, ExecutionReceipt, StagedBundle, SupervisedProcessRunner,
 )
+from .verdict import CheckStatus, GateDecision, GatePremises, GateResult, resolve_gate
 from .lifecycle import (
     AdapterCapabilities, InvalidTransition, LifecycleEvent, RetryPolicy, TaskLifecycle, TaskState,
 )
 
 __all__ = [
+    "CheckStatus", "GateDecision", "GatePremises", "GateResult", "resolve_gate",
     "AdapterCapabilities", "AnchorHTTPClient", "AnchorRejected", "AnchorStore",
     "MultiAnchorHTTPClient", "MultiProviderEvidenceRecoveryResult",
     "restore_multi_provider_evidence_export", "verify_multi_provider_recovery_export",
