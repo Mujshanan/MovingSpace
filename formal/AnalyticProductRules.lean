@@ -14,15 +14,16 @@ must still be differentiated by a subsequent uniqueness-of-derivative step.
 
 namespace MovingSpaceFormal
 
-variable {E F G : Type*}
+variable {E F G H : Type*}
   [NormedAddCommGroup E] [NormedSpace ℝ E]
   [NormedAddCommGroup F] [NormedSpace ℝ F]
   [NormedAddCommGroup G] [NormedSpace ℝ G]
+  [NormedAddCommGroup H] [NormedSpace ℝ H]
 
 /-- Product rule for a differentiable composition of continuous linear maps. -/
 theorem strict_deriv_clm_comp
-    (P Q : ℝ → F →L[ℝ] G)
-    (P' Q' : F →L[ℝ] G) (t : ℝ)
+    (P : ℝ → G →L[ℝ] H) (Q : ℝ → E →L[ℝ] G)
+    (P' : G →L[ℝ] H) (Q' : E →L[ℝ] G) (t : ℝ)
     (hP : HasStrictDerivAt P P' t)
     (hQ : HasStrictDerivAt Q Q' t) :
     HasStrictDerivAt
@@ -43,8 +44,8 @@ theorem strict_deriv_clm_apply
 
 /-- The composition rule also supplies the ordinary derivative statement. -/
 theorem deriv_clm_comp
-    (P Q : ℝ → F →L[ℝ] G)
-    (P' Q' : F →L[ℝ] G) (t : ℝ)
+    (P : ℝ → G →L[ℝ] H) (Q : ℝ → E →L[ℝ] G)
+    (P' : G →L[ℝ] H) (Q' : E →L[ℝ] G) (t : ℝ)
     (hP : HasStrictDerivAt P P' t)
     (hQ : HasStrictDerivAt Q Q' t) :
     HasDerivAt
