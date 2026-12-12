@@ -24,15 +24,14 @@ theorem derive_differentiated_idempotence
     (hid : ∀ s, P s ∘L P s = P s) :
     P' ∘L P t + P t ∘L P' = P' := by
   have hcomp := deriv_clm_comp P P P' P' t hP hP
-  have hcomp' : HasDerivAt (fun s => P s ∘L P s) (P' ∘L P t + P t ∘L P') t := hcomp
   have hEq : (fun s => P s ∘L P s) =ᶠ[nhds t] P :=
     Filter.Eventually.of_forall hid
-  have hsame := hcomp'.congr_of_eventuallyEq hEq
+  have hsame := hcomp.congr_of_eventuallyEq hEq
   exact hsame.unique hP.hasDerivAt
 
 /--
 Differentiate moving membership `u(s) = P(s)(u(s))`.
-The conclusion is `(I-P(t)) u' = P'(t) (u(t))`.
+The conclusion is `u' = P'(t)(u(t)) + P(t)u'`.
 -/
 theorem derive_differentiated_moving_membership
     (P : ℝ → E →L[ℝ] E) (u : ℝ → E)
@@ -46,18 +45,5 @@ theorem derive_differentiated_moving_membership
     Filter.Eventually.of_forall (fun s => (hmem s).symm)
   have hsame := happ.congr_of_eventuallyEq hEq
   exact (hsame.unique hu.hasDerivAt).symm
-
-/--
-Operator-valued differentiated idempotence in the orientation used by
-`projection_derivative_on_range_is_normal`.
--/
-theorem derive_idempotence_equation
-    (P : ℝ → E →L[ℝ] E) (P' : E →L[ℝ] E) (t : ℝ)
-    (hP : HasStrictDerivAt P P' t)
-    (hid : ∀ s, P s ∘L P s = P s) :
-    P' (P t) + P t (P' ·) = P' := by
-  have h := derive_differentiated_idempotence P P' t hP hid
-  ext x
-  exact congrFun (congrArg (fun L : E →L[ℝ] E => L x) h) 
 
 end MovingSpaceFormal
