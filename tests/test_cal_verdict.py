@@ -59,7 +59,7 @@ def test_reset_precedes_violation():
         (None, GateDecision.ABSTAIN),
         (GatePremises("", True, True), GateDecision.ABSTAIN),
         (GatePremises("scope", 1, True), GateDecision.ABSTAIN),
-        (GatePremises("scope", True, True, reset=1), GateDecision.ABSTAIN),
+        (GatePremises("scope", True, True, reset_required=1), GateDecision.ABSTAIN),
     ],
 )
 def test_invalid_or_inapplicable_premises_fail_closed(input_premises, expected):
