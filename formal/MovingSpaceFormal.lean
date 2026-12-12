@@ -1,12 +1,7 @@
 import Mathlib.Analysis.InnerProductSpace.Basic
+import MovingSpaceFormal.ClosureExtension
 
-/-!
-# PEDAT-V04A formalization: orthogonal component-combination lemma
-
-This file formalizes the final Hilbert-space norm-combination step used by
-PEDAT-V04A. It does not yet formalize differentiability, Galerkin
-orthogonality, closure extension, or the localized operator-derivative bound.
--/
+/-! PEDAT-V04A terminal Hilbert-space norm aggregation lemmas. -/
 
 namespace MovingSpaceFormal
 
