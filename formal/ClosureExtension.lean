@@ -1,4 +1,5 @@
 import Mathlib.Topology.Separation
+import Mathlib.Topology.Order.OrderClosed
 
 /-!
 # Closure extension lemmas for PEDAT-V04A
