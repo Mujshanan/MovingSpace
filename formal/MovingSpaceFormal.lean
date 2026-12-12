@@ -12,7 +12,7 @@ inductive CheckStatus where
   | ok
   | violated
   | indeterminate
-  deriving DecidableEq, Repr
+  deriving BEq, DecidableEq, Repr
 
 inductive Decision where
   | abstain
