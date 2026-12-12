@@ -1,4 +1,5 @@
 import Mathlib.Analysis.InnerProductSpace.Projection
+import ProjectionDecomposition
 
 /-!
 # Canonical Hilbert projection decomposition for PEDAT-V04A
