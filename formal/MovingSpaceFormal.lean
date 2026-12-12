@@ -4,6 +4,7 @@ import ClosedLimit
 import ProjectionDecomposition
 import CanonicalProjection
 import MovingSpaceResidual
+import NormalVelocity
 
 /-! PEDAT-V04A terminal Hilbert-space norm aggregation lemmas. -/
 
