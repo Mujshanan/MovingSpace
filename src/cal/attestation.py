@@ -68,14 +68,16 @@ class ArtifactAttestation:
     ) -> ArtifactAttestation:
         roles = set(artifact_files)
         missing = REQUIRED_ARTIFACT_ROLES - roles
-        extra = roles - REQUIRED_ARTIFACT_ROLES
-        if missing or extra:
+        invalid = {role for role in roles if not isinstance(role, str) or not role or len(role) > 64}
+        if missing or invalid:
             raise ValueError(
-                f"artifact roles mismatch; missing={sorted(missing)}, extra={sorted(extra)}"
+                f"artifact roles invalid; missing={sorted(missing)}, invalid={sorted(invalid)}"
             )
+        # The four core roles are mandatory. Additional named dependencies are
+        # permitted and attested as first-class artifacts rather than omitted.
         artifacts = tuple(
             cls._digest(role, artifact_files[role])
-            for role in sorted(REQUIRED_ARTIFACT_ROLES)
+            for role in sorted(roles)
         )
         payload = cls._payload(manifest.manifest_hash, artifacts)
         return cls(
@@ -93,7 +95,7 @@ class ArtifactAttestation:
         if self.manifest_hash != manifest.manifest_hash:
             errors.append("artifact attestation is bound to a different version manifest")
         roles = [item.role for item in self.artifacts]
-        if set(roles) != REQUIRED_ARTIFACT_ROLES or len(roles) != len(set(roles)):
+        if not REQUIRED_ARTIFACT_ROLES.issubset(roles) or len(roles) != len(set(roles)):
             errors.append("artifact role set is incomplete or contains duplicates")
         for item in self.artifacts:
             try:
