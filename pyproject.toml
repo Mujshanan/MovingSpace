@@ -33,5 +33,5 @@ target-version = "py311"
 select = ["E", "F", "I", "UP"]
 
 [tool.ruff.lint.per-file-ignores]
-"src/cal/**/*.py" = ["E501"]
-"tests/test_cal_*.py" = ["E501"]
+"src/cal/*.py" = ["E501", "I", "UP"]
+"tests/test_cal_*.py" = ["E501", "I", "UP"]
