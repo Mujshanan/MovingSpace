@@ -71,7 +71,7 @@ class ArtifactAttestation:
         invalid = {role for role in roles if not isinstance(role, str) or not role or len(role) > 64}
         if missing or invalid:
             raise ValueError(
-                f"artifact roles invalid; missing={sorted(missing)}, invalid={sorted(invalid)}"
+                f"artifact roles mismatch; missing={sorted(missing)}, invalid={sorted(invalid)}"
             )
         # The four core roles are mandatory. Additional named dependencies are
         # permitted and attested as first-class artifacts rather than omitted.
