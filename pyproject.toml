@@ -5,10 +5,10 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "movingspace"
 version = "0.1.0.dev0"
-description = "Research tools for sensitivity analysis in parameter-dependent Galerkin spaces."
+description = "Moving-space sensitivity research and the CAL verification/evidence kernel."
 readme = "README.md"
 requires-python = ">=3.11"
-authors = [{ name = "Mujtaba Shanan" }]
+authors = [{ name = "Mujshanan Shanan" }]
 dependencies = ["numpy>=1.26"]
 
 [project.optional-dependencies]
@@ -19,6 +19,7 @@ package-dir = {"" = "src"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
+include = ["movingspace*", "cal*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
