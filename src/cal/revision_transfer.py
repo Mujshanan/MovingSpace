@@ -321,15 +321,31 @@ class CertificateTransferGuard:
         def abstain(reason: str) -> TransferOutcome:
             return TransferOutcome(Verdict.ABSTAIN, None, reason, decision.decision_hash)
 
-        if not certificate.integrity_valid():
+        try:
+            certificate_valid = certificate.integrity_valid()
+        except Exception:  # noqa: BLE001 - untrusted evidence must fail closed
+            certificate_valid = False
+        if not certificate_valid:
             return abstain("source certificate integrity check failed")
-        if not decision.integrity_valid():
+        try:
+            decision_valid = decision.integrity_valid()
+        except Exception:  # noqa: BLE001 - untrusted evidence must fail closed
+            decision_valid = False
+        if not decision_valid:
             return abstain("CRT decision integrity check failed")
-        if not decision.signature_valid(trusted_public_keys):
+        try:
+            signature_valid = decision.signature_valid(trusted_public_keys)
+        except Exception:  # noqa: BLE001 - untrusted key material must fail closed
+            signature_valid = False
+        if not signature_valid:
             return abstain("CRT decision lacks a valid signature from a trusted reviewer")
-        if not CertificateTransferGuard._authorization_event_valid(
-            authorization_event, decision, certificate, target
-        ):
+        try:
+            authorization_valid = CertificateTransferGuard._authorization_event_valid(
+                authorization_event, decision, certificate, target
+            )
+        except Exception:  # noqa: BLE001 - malformed authorization must fail closed
+            authorization_valid = False
+        if not authorization_valid:
             return abstain("authorization event is missing, invalid, mismatched, or out of scope")
         if certificate.verdict is not Verdict.PASS:
             return abstain("only a PASS certificate may be considered for transfer")
