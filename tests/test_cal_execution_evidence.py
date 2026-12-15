@@ -65,7 +65,8 @@ def test_success_persists_bound_start_execution_verification_and_terminal(tmp_pa
     path = tmp_path / "evidence.sqlite"
     with EvidenceLedger(path) as ledger:
         engine = CALEngine(
-            RegistryExecutor({"solve": lambda inputs: {"y": inputs["x"] + 1}}), ledger
+            RegistryExecutor({"solve": lambda inputs: {"y": inputs["x"] + 1}}), ledger,
+            trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS,
         )
         task = TaskSpec("t-1", "solve", {"x": 2})
         record = engine.run(
@@ -112,7 +113,7 @@ def test_execution_failure_is_recorded_and_verification_abstains(tmp_path):
 
 def test_verifier_exception_is_persisted_as_abstain(tmp_path):
     with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
-        engine = CALEngine(RegistryExecutor({"solve": lambda _: {"ok": True}}), ledger, trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS, trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS)
+        engine = CALEngine(RegistryExecutor({"solve": lambda _: {"ok": True}}), ledger, trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS)
         task = TaskSpec("t-3", "solve")
         record = engine.run(task, RaisingVerifier(), version_manifest=manifest(),
                             authorization_event=authorization(task),
@@ -148,7 +149,7 @@ def test_terminal_append_failure_leaves_detectable_incomplete_run(tmp_path, monk
                 raise OSError("disk unavailable")
             return original(**kwargs)
         monkeypatch.setattr(ledger, "append", fail_terminal)
-        engine = CALEngine(RegistryExecutor({"solve": lambda _: {"ok": True}}), ledger)
+        engine = CALEngine(RegistryExecutor({"solve": lambda _: {"ok": True}}), ledger, trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS)
         import pytest
         with pytest.raises(OSError):
             task = TaskSpec("t-5", "solve")
@@ -185,7 +186,7 @@ def test_incomplete_run_survives_restart_and_is_not_relabelled_solver_failure(tm
 def test_ledger_backed_run_rejects_missing_or_mismatched_authorization(tmp_path):
     called = []
     with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
-        engine = CALEngine(RegistryExecutor({"solve": lambda _: called.append(True) or {}}), ledger)
+        engine = CALEngine(RegistryExecutor({"solve": lambda _: called.append(True) or {}}), ledger, trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS)
         task = TaskSpec("t-7", "solve")
         import pytest
         with pytest.raises(ValueError, match="artifact_attestation"):
@@ -224,7 +225,7 @@ def test_artifact_tampering_is_rejected_before_adapter_dispatch(tmp_path):
     with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
         engine = CALEngine(
             RegistryExecutor({"solve": lambda _: called.append(True) or {"ok": True}}),
-            ledger,
+            ledger, trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS,
         )
         task = TaskSpec("t-9", "solve")
         with pytest.raises(ValueError, match="artifact attestation rejected"):
@@ -287,7 +288,7 @@ def test_runtime_handler_substitution_is_rejected_before_dispatch(tmp_path, monk
                 executor.handlers["solve"] = lambda _: called.append(True) or {"source": "substituted"}
             return result
         monkeypatch.setattr(ledger, "append", substitute_after_start)
-        engine = CALEngine(executor, ledger)
+        engine = CALEngine(executor, ledger, trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS)
         task = TaskSpec("t-11", "solve")
         with pytest.raises(ValueError, match="measured runtime identity changed"):
             engine.run(
@@ -303,7 +304,8 @@ def test_runtime_handler_substitution_is_rejected_before_dispatch(tmp_path, monk
 def test_runtime_measurement_binds_python_process_and_artifact_set(tmp_path):
     with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
         engine = CALEngine(
-            RegistryExecutor({"solve": lambda _: {"ok": True}}), ledger
+            RegistryExecutor({"solve": lambda _: {"ok": True}}), ledger,
+            trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS,
         )
         task = TaskSpec("t-12", "solve")
         engine.run(
