@@ -11,9 +11,34 @@ from dataclasses import asdict, dataclass
 from enum import Enum
 from typing import Mapping
 
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 from .contracts import Verdict, content_hash
+
+
+def verify_authorization_event_signature(event: "AuthorizationEvent", trusted_public_keys: Mapping[str, bytes]) -> bool:
+    """Verify canonical event integrity and the independent host-authority signature."""
+    public_key = trusted_public_keys.get(event.authority_id)
+    if not isinstance(public_key, bytes) or len(public_key) != 32 or not event.signature_b64:
+        return False
+    payload = {
+        "sequence": event.sequence, "task_id": event.task_id,
+        "operation": event.operation, "input_hash": event.input_hash,
+        "manifest_hash": event.manifest_hash, "principal_id": event.principal_id,
+        "action": event.action, "scope": event.scope, "authorized": event.authorized,
+        "reason": event.reason, "previous_event_hash": event.previous_event_hash,
+        "authority_id": event.authority_id,
+    }
+    if content_hash(payload) != event.event_hash:
+        return False
+    try:
+        signature = base64.b64decode(event.signature_b64, validate=True)
+        Ed25519PublicKey.from_public_bytes(public_key).verify(signature, event.event_hash.encode("ascii"))
+        return True
+    except (ValueError, TypeError, InvalidSignature):
+        return False
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,6 +118,19 @@ class AuthorizationService:
     @property
     def events(self) -> tuple[AuthorizationEvent, ...]:
         return tuple(self._events)
+
+    @property
+    def trusted_public_keys(self) -> Mapping[str, bytes]:
+        """Public verification keys for the configured authorization authority."""
+        if self._signing_key is None:
+            return {}
+        raw = self._signing_key.public_key().public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw
+        )
+        return {self._authority_id: raw}
+
+    def verify_event(self, event: AuthorizationEvent) -> bool:
+        return verify_authorization_event_signature(event, self.trusted_public_keys)
 
     @property
     def grants(self) -> Mapping[str, AuthorizationGrant]:
