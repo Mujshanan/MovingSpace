@@ -187,6 +187,8 @@ class EvidenceLedger:
         payload_json = canonical_json(dict(payload))
         payload_copy = json.loads(payload_json)
         unique_copy = json.loads(canonical_json(dict(unique_fields)))
+        if any(payload_copy.get(key) != value for key, value in unique_copy.items()):
+            raise ValueError("unique_fields must exactly match fields in the appended payload")
 
         self._connection.execute("BEGIN IMMEDIATE")
         try:
