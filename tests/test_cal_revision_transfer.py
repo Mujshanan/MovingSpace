@@ -334,3 +334,21 @@ def test_slack_is_integer_and_nonnegative(tmp_path):
         make_context(source, target, tmp_path, debit=True)
     with pytest.raises(ValueError):
         make_context(source, target, tmp_path, debit=-1)
+
+
+def test_public_certificate_constructor_rejects_boolean_or_negative_slack(tmp_path):
+    source, target = states()
+    context = make_context(source, target, tmp_path)
+    certificate = context[0]
+    with pytest.raises(TypeError, match="remaining_slack_units must be an integer"):
+        replace(certificate, remaining_slack_units=True)
+    with pytest.raises(ValueError, match="remaining_slack_units must be non-negative"):
+        replace(certificate, remaining_slack_units=-1)
+
+
+def test_public_decision_constructor_rejects_boolean_debit(tmp_path):
+    source, target = states()
+    context = make_context(source, target, tmp_path)
+    decision = context[1]
+    with pytest.raises(TypeError, match="debit_units must be an integer"):
+        replace(decision, debit_units=True)
