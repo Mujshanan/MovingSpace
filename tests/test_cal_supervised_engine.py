@@ -74,7 +74,7 @@ def test_engine_runs_attested_bundle_in_supervised_mode_and_closes(tmp_path):
     with EvidenceLedger(tmp_path / "cal.sqlite") as ledger:
         engine = CALEngine(
             RegistryExecutor({"solve": lambda _: {"value": -1}}),
-            ledger,
+            ledger, trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS,
         )
         record = engine.run(
             task,
