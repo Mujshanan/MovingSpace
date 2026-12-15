@@ -26,10 +26,14 @@ A transferred certificate can return `PASS` only when all of the following hold:
    exact target revision and transfer request, and scoped to
    `operation=certificate_transfer`, `action=TRANSFER`,
    `scope=certificate:transfer`.
-9. The reviewer principal differs from the source certificate issuer principal.
+9. The reviewer principal differs from the source certificate issuer principal, and the
+   authorization authority identity differs from the reviewer identity.
 10. The debit is a positive integer number of policy-defined slack units and does not
     exceed the source certificate's remaining slack.
-11. The accepted transfer decision, signature, source/target identities, and before /
+11. The source certificate and CRT decision are single-use: the verified ledger is
+    checked before append, and any prior accepted transfer consuming either identity
+    causes ABSTAIN. This prevents replay and certificate double-spend.
+12. The accepted transfer decision, both signatures, source/target identities, and before /
     debit / after slack values are appended to the evidence ledger. The ledger chain is
     verified and the appended event is read back before returning `PASS`.
 
@@ -96,6 +100,7 @@ The test module covers:
 - The SQLite evidence ledger is tamper-evident, not WORM storage. A privileged actor
   able to rewrite the database and recompute its chain remains outside this module's
   protection; external anchoring is still required.
+- The Rust companion is not yet wired to the MovingSpace ledger and release path.
 - The module is not yet wired into every certificate issuance, reuse, or release path.
   The production release gate must consume only ledger-closed transfer outcomes.
 - Lean formalization of the CRT transition/slack invariant and Rust implementation
