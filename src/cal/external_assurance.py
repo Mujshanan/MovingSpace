@@ -14,7 +14,8 @@ from typing import Any, Mapping, Protocol
 
 from .attestation import ArtifactAttestation
 from .contracts import TaskSpec, Verdict, content_hash
-from .governance import (AuthorizationEvent, AuthorizationService, VersionManifest,\n                         verify_authorization_event_signature)
+from .governance import (AuthorizationEvent, AuthorizationService, VersionManifest,
+                         verify_authorization_event_signature)
 from .ledger import EvidenceLedger
 
 PROTOCOL = "cal.external-assurance/1"
@@ -367,5 +368,6 @@ def serve_stdio(service: ExternalAssuranceService) -> None:
                 print(f"CAL sidecar request rejected: {type(exc).__name__}: {exc}", file=sys.stderr)
                 response = {"protocol": PROTOCOL, "request_id": None, "ok": False,
                             "decision": "ABSTAIN", "error_code": "INVALID_REQUEST"}
-        sys.stdout.write(json.dumps(response, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n")
+        sys.stdout.write(json.dumps(response, sort_keys=True, separators=(",", ":"), allow_nan=False) + "
+")
         sys.stdout.flush()
