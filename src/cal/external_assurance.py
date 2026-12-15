@@ -62,7 +62,7 @@ class ExternalAssuranceService:
                 "operation": event.operation, "input_hash": event.input_hash,
                 "manifest_hash": event.manifest_hash, "principal_id": event.principal_id,
                 "action": event.action, "scope": event.scope, "authorized": event.authorized,
-                "reason": event.reason, "previous_event_hash": event.previous_event_hash,
+                "reason": event.reason, "previous_event_hash": event.previous_event_hash,\n                "authority_id": event.authority_id,
             }
             if event.sequence != index or event.previous_event_hash != previous:
                 raise RuntimeError("persisted CAL authorization chain is discontinuous")
