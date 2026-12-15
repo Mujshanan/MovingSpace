@@ -12,7 +12,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Mapping, Protocol
 
-from .attestation import ArtifactAttestation
+from .attestation import ArtifactAttestation, REQUIRED_ARTIFACT_ROLES
 from .contracts import TaskSpec, Verdict, content_hash
 from .governance import AuthorizationEvent, AuthorizationService, VersionManifest
 from .ledger import EvidenceLedger
@@ -84,9 +84,17 @@ class ExternalAssuranceService:
     def _artifact_attestation(
         self, manifest: VersionManifest, descriptors: list[dict[str, Any]]
     ) -> ArtifactAttestation:
-        roles = {"solver", "verifier", "policy", "configuration"}
-        if len(descriptors) != 4 or {item.get("role") for item in descriptors} != roles:
-            raise ValueError("artifact roles must be exactly solver/verifier/policy/configuration")
+        descriptor_roles = [item.get("role") for item in descriptors]
+        roles = set(descriptor_roles)
+        if (
+            not REQUIRED_ARTIFACT_ROLES.issubset(roles)
+            or len(descriptor_roles) != len(roles)
+            or any(not isinstance(role, str) or not role or len(role) > 64 for role in descriptor_roles)
+        ):
+            raise ValueError(
+                "artifact descriptors must contain unique named roles including "
+                "solver/verifier/policy/configuration"
+            )
         files: dict[str, Path] = {}
         for item in descriptors:
             path = Path(item["path"])

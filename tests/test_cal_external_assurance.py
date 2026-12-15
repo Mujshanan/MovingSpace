@@ -27,11 +27,11 @@ class TrussVerifier:
         )
 
 
-def setup_service(tmp_path):
+def setup_service(tmp_path, *, extra_roles=()):
     artifact_dir = tmp_path / "trusted"
     artifact_dir.mkdir()
     files = {}
-    for role in ("solver", "verifier", "policy", "configuration"):
+    for role in ("solver", "verifier", "policy", "configuration", *extra_roles):
         path = artifact_dir / f"{role}.txt"
         path.write_text(f"trusted {role} artifact", encoding="utf-8")
         files[role] = path
@@ -351,4 +351,22 @@ def test_external_result_rejects_verifier_identity_mismatch(tmp_path):
     response = service.handle(request)
     assert response["decision"] == "ABSTAIN"
     assert response["error_code"] == "VERIFIER_IDENTITY_MISMATCH"
+    ledger.close()
+
+
+
+def test_external_admission_attests_additional_engineering_dependencies(tmp_path):
+    service, ledger, admit = setup_service(
+        tmp_path, extra_roles=("engineering_dependency",)
+    )
+    response = service.handle(admit)
+    assert response["decision"] == "ADMIT"
+    attested_roles = {
+        item["role"]
+        for item in admit["payload"]["cal_binding"]["artifact_attestation"]["artifacts"]
+    }
+    assert attested_roles == {
+        "solver", "verifier", "policy", "configuration", "engineering_dependency",
+    }
+    assert ledger.verify().valid
     ledger.close()
