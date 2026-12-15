@@ -49,7 +49,7 @@ Do not duplicate CAL inside Tessera or equate numerical agreement with code comp
 
 - Implements one-hop revision transfer, unchanged-requirements gating, signed reviewer decision, separate signed authorization, single-use certificate/decision consumption, and positive integer slack debit.
 - Prior head `5b7bc05ce57da239d4d9f268dcd80fcc691609e4` passed Actions run #49524949024 (Python 3.11/3.12 pytest and Ruff).
-- Current head adds constructor-level validation for certificate slack and CRT decision debit, plus regression tests. **No CI result has yet been observed for current head**; these new tests are committed but not counted as passed.
+- Current head adds constructor-level validation for certificate slack and CRT decision debit, plus regression tests. Actions run [#49618135299](https://github.com/Mujshanan/MovingSpace/actions/runs/49618135299) passed on this exact SHA: Python 3.11 **119 passed**, Python 3.12 **119 passed**, and Ruff passed in both jobs.
 - Remaining: frozen cross-language negative vectors, Rust/sidecar ledger-closure and single-use parity, release-path integration, host key provisioning/rotation/revocation, and external ledger anchoring.
 
 ### CAL-ADV-001
