@@ -14,7 +14,7 @@ from typing import Any, Mapping, Protocol
 
 from .attestation import ArtifactAttestation
 from .contracts import TaskSpec, Verdict, content_hash
-from .governance import AuthorizationEvent, AuthorizationService, VersionManifest
+from .governance import (AuthorizationEvent, AuthorizationService, VersionManifest,\n                         verify_authorization_event_signature)
 from .ledger import EvidenceLedger
 
 PROTOCOL = "cal.external-assurance/1"
@@ -42,6 +42,8 @@ class ExternalAssuranceService:
         if not principal_id.strip():
             raise ValueError("host-configured principal_id is required")
         self.ledger = ledger
+        if not authorization.trusted_public_keys:
+            raise ValueError("external assurance requires a signed authorization authority")
         self.authorization = authorization
         self.principal_id = principal_id
         self.artifact_roots = tuple(Path(p).resolve() for p in artifact_roots)
@@ -69,6 +71,8 @@ class ExternalAssuranceService:
                 raise RuntimeError("persisted CAL authorization chain is discontinuous")
             if content_hash(unsigned) != event.event_hash:
                 raise RuntimeError("persisted CAL authorization event hash is invalid")
+            if not self.authorization.verify_event(event):
+                raise RuntimeError("persisted CAL authorization signature is invalid")
             previous = event.event_hash
         self.authorization._events.extend(restored)
 
@@ -191,6 +195,8 @@ class ExternalAssuranceService:
             action="admit_execution",
             scope="execute",
         )
+        if not self.authorization.verify_event(auth):
+            return {"ok": False, "decision": "ABSTAIN", "error_code": "AUTHORIZATION_SIGNATURE_INVALID"}
         auth_event = self.ledger.append_authorization_event(auth)
         if not auth.authorized:
             integrity = self.ledger.verify()
