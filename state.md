@@ -43,6 +43,15 @@ Do not duplicate CAL inside Tessera or equate numerical agreement with code comp
 - Recorded head: `0c4015d60886028e974e8e2b4c5385527a6ac4e1`.
 - GitHub Actions run #215: Python 3.11 and 3.12 jobs passed.
 
+### PR #74 — signed CRT revision-transfer guard
+
+[MovingSpace PR #74](https://github.com/Mujshanan/MovingSpace/pull/74) is an open draft based on `integration/cal-sidecar-mainline-001`, not `main`. Current head: `214a601a823f14ee25f025d9614cdeb7179066fa`.
+
+- Implements one-hop revision transfer, unchanged-requirements gating, signed reviewer decision, separate signed authorization, single-use certificate/decision consumption, and positive integer slack debit.
+- Prior head `5b7bc05ce57da239d4d9f268dcd80fcc691609e4` passed Actions run #49524949024 (Python 3.11/3.12 pytest and Ruff).
+- Current head adds constructor-level validation for certificate slack and CRT decision debit, plus regression tests. **No CI result has yet been observed for current head**; these new tests are committed but not counted as passed.
+- Remaining: frozen cross-language negative vectors, Rust/sidecar ledger-closure and single-use parity, release-path integration, host key provisioning/rotation/revocation, and external ledger anchoring.
+
 ### CAL-ADV-001
 
 [MovingSpace issue #73](https://github.com/Mujshanan/MovingSpace/issues/73) is open. It defines the adversarial evidence-integrity benchmark. Its seven scenarios and implementation requirements are listed below.
@@ -59,23 +68,21 @@ Do not duplicate CAL inside Tessera or equate numerical agreement with code comp
 
 For every fixture record whether it is an archived incident, reconstructed scenario or synthetic adversarial case. Do not claim historical reproduction without source evidence.
 
-## 5. CandidateManifest 0.1 — immediate work
+## 5. Manifest / artifact-boundary hardening — immediate work
 
-**Current discussion:** introduce `MAX_DEPENDENCIES = 500` and a shared `_validate_dependencies(dependencies: object)` guard.
+**Correction to the previous handover:** a `CandidateManifest` type is not present in the inspected CAL integration branch or PR #74 branch tree. Do not create a duplicate type or apply the old 500-dependency checklist to an unrelated object without first defining the intended manifest contract.
 
-**Status:** proposed in the 2026-12-15 work session; implementation, commit and test evidence have not yet been established in this state file.
+The existing relevant object is `ArtifactAttestation` in `src/cal/attestation.py`. It binds a `VersionManifest` to artifact roles and file digests. PR #72 separately extends allowed roles beyond the four mandatory roles, including `engineering_dependency`; PR #74 is based on PR #71's integration branch, not PR #72. Reconcile these branches before treating the five-artifact Tessera flow as integrated.
 
-Acceptance checklist:
+Current immediate implementation on PR #74:
+- [x] Validate public `ReusableCertificate` construction: non-empty identity fields, SHA-256 fields, enum verdict, and non-boolean non-negative integer slack.
+- [x] Validate public `CRTDecision` construction: non-empty identity/reason/signature fields, SHA-256 fields, enum action, and non-boolean non-negative integer debit.
+- [x] Add regression tests for boolean/negative certificate slack and boolean decision debit.
+- [ ] Obtain CI on exact head `214a601a823f14ee25f025d9614cdeb7179066fa`.
+- [ ] Add frozen cross-language negative vectors for stale state, certificate/decision tampering, wrong reviewer keys, self-approval, changed requirements, and slack exhaustion.
+- [ ] Close Rust/sidecar ledger-closure and single-use parity; wire release to consume only ledger-closed outcomes.
 
-- [ ] Reject non-list dependency input.
-- [ ] Accept 0, 1 and exactly 500 dependencies when otherwise valid.
-- [ ] Reject 501 dependencies without truncation.
-- [ ] Validate every dependency's schema, required fields, types and canonical identity.
-- [ ] Reject duplicates and ambiguous identities.
-- [ ] Apply the same validator in creation, deserialization and validation paths.
-- [ ] Test malformed nested values and adversarial boundary inputs.
-- [ ] Verify canonical serialization/hash stability.
-- [ ] Run full relevant test suite and lint on exact commit.
+The constructor validation is committed but not yet CI-verified.
 
 ## 6. Security and assurance acceptance
 
