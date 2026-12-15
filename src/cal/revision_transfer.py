@@ -1,17 +1,30 @@
 """Fail-closed CRT certificate transfer guard (CAL P0).
 
-This module validates one-hop certificate reuse between immutable revision states.
-It does not authenticate principals or verify Ed25519 signatures; callers must
-authenticate the authorization event and persist the decision in the trusted ledger.
-Slack is represented in integer policy-defined units to avoid floating-point drift.
+A transfer is PASS only when an immediate-child revision, unchanged requirements,
+an exact authorization event, a trusted Ed25519 reviewer signature, a positive
+integer slack debit, and a durable ledger append all validate.
+
+This module is a prototype policy boundary, not a complete engineering certificate
+issuer. The host must provision trusted reviewer public keys out-of-band.
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import re
 from dataclasses import dataclass
 from enum import Enum
+from typing import Mapping
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PrivateKey,
+    Ed25519PublicKey,
+)
 
 from .contracts import Verdict, content_hash
+from .governance import AuthorizationEvent
+from .ledger import EvidenceLedger
 
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -60,9 +73,10 @@ class RevisionState:
 
 @dataclass(frozen=True, slots=True)
 class ReusableCertificate:
-    """A PASS certificate whose reuse scope and remaining slack are explicit."""
+    """A PASS certificate whose issuer, scope, and remaining slack are explicit."""
 
     certificate_id: str
+    issuer_id: str
     project_id: str
     revision_hash: str
     requirements_hash: str
@@ -74,12 +88,13 @@ class ReusableCertificate:
 
     @staticmethod
     def _payload(
-        certificate_id: str, project_id: str, revision_hash: str,
+        certificate_id: str, issuer_id: str, project_id: str, revision_hash: str,
         requirements_hash: str, contract_hash: str, evidence_hash: str,
         verdict: Verdict, remaining_slack_units: int,
     ) -> dict:
         return {
             "certificate_id": certificate_id,
+            "issuer_id": issuer_id,
             "project_id": project_id,
             "revision_hash": revision_hash,
             "requirements_hash": requirements_hash,
@@ -91,11 +106,13 @@ class ReusableCertificate:
 
     @classmethod
     def issue(
-        cls, *, certificate_id: str, project_id: str, revision: RevisionState,
-        contract_hash: str, evidence_hash: str, verdict: Verdict,
-        remaining_slack_units: int,
+        cls, *, certificate_id: str, issuer_id: str, project_id: str,
+        revision: RevisionState, contract_hash: str, evidence_hash: str,
+        verdict: Verdict, remaining_slack_units: int,
     ) -> ReusableCertificate:
-        _require_text(certificate_id, "certificate_id")
+        for name, value in (("certificate_id", certificate_id), ("issuer_id", issuer_id)):
+            _require_text(value, name)
+        _require_text(project_id, "project_id")
         _require_hash(contract_hash, "contract_hash")
         _require_hash(evidence_hash, "evidence_hash")
         if not isinstance(verdict, Verdict):
@@ -105,11 +122,12 @@ class ReusableCertificate:
         if remaining_slack_units < 0:
             raise ValueError("remaining_slack_units must be non-negative")
         payload = cls._payload(
-            certificate_id, project_id, revision.state_hash, revision.requirements_hash,
-            contract_hash, evidence_hash, verdict, remaining_slack_units,
+            certificate_id, issuer_id, project_id, revision.state_hash,
+            revision.requirements_hash, contract_hash, evidence_hash,
+            verdict, remaining_slack_units,
         )
         return cls(
-            certificate_id=certificate_id, project_id=project_id,
+            certificate_id=certificate_id, issuer_id=issuer_id, project_id=project_id,
             revision_hash=revision.state_hash, requirements_hash=revision.requirements_hash,
             contract_hash=contract_hash, evidence_hash=evidence_hash, verdict=verdict,
             remaining_slack_units=remaining_slack_units,
@@ -118,7 +136,7 @@ class ReusableCertificate:
 
     def integrity_valid(self) -> bool:
         payload = self._payload(
-            self.certificate_id, self.project_id, self.revision_hash,
+            self.certificate_id, self.issuer_id, self.project_id, self.revision_hash,
             self.requirements_hash, self.contract_hash, self.evidence_hash,
             self.verdict, self.remaining_slack_units,
         )
@@ -133,7 +151,7 @@ class CRTAction(str, Enum):
 
 @dataclass(frozen=True, slots=True)
 class CRTDecision:
-    """Recorded, state-bound decision authorizing or rejecting one transfer."""
+    """Signed, state-bound decision authorizing or rejecting one transfer."""
 
     decision_id: str
     action: CRTAction
@@ -146,6 +164,7 @@ class CRTDecision:
     debit_units: int
     reason: str
     decision_hash: str
+    signature_b64: str
 
     @staticmethod
     def _payload(
@@ -172,7 +191,7 @@ class CRTDecision:
         cls, *, decision_id: str, action: CRTAction, source_certificate_hash: str,
         source_revision_hash: str, target_revision_hash: str, policy_hash: str,
         authorization_event_hash: str, principal_id: str, debit_units: int,
-        reason: str,
+        reason: str, signing_key: Ed25519PrivateKey,
     ) -> CRTDecision:
         for name, value in (
             ("decision_id", decision_id), ("principal_id", principal_id), ("reason", reason),
@@ -197,13 +216,16 @@ class CRTDecision:
             target_revision_hash, policy_hash, authorization_event_hash,
             principal_id, debit_units, reason,
         )
+        decision_hash = content_hash(payload)
+        signature = signing_key.sign(decision_hash.encode("ascii"))
         return cls(
             decision_id=decision_id, action=action,
             source_certificate_hash=source_certificate_hash,
             source_revision_hash=source_revision_hash,
             target_revision_hash=target_revision_hash, policy_hash=policy_hash,
             authorization_event_hash=authorization_event_hash, principal_id=principal_id,
-            debit_units=debit_units, reason=reason, decision_hash=content_hash(payload),
+            debit_units=debit_units, reason=reason, decision_hash=decision_hash,
+            signature_b64=base64.b64encode(signature).decode("ascii"),
         )
 
     def integrity_valid(self) -> bool:
@@ -215,6 +237,19 @@ class CRTDecision:
         )
         return content_hash(payload) == self.decision_hash
 
+    def signature_valid(self, trusted_public_keys: Mapping[str, bytes]) -> bool:
+        raw_key = trusted_public_keys.get(self.principal_id)
+        if not isinstance(raw_key, bytes) or len(raw_key) != 32:
+            return False
+        try:
+            signature = base64.b64decode(self.signature_b64, validate=True)
+            Ed25519PublicKey.from_public_bytes(raw_key).verify(
+                signature, self.decision_hash.encode("ascii")
+            )
+        except (ValueError, TypeError, binascii.Error, InvalidSignature):
+            return False
+        return True
+
 
 @dataclass(frozen=True, slots=True)
 class TransferOutcome:
@@ -223,15 +258,65 @@ class TransferOutcome:
     reason: str
     decision_hash: str | None = None
     slack_debit_units: int = 0
+    ledger_event_hash: str | None = None
 
 
 class CertificateTransferGuard:
-    """Validate CRT-governed one-hop transfer; every uncertainty abstains."""
+    """Validate CRT, reviewer signature, authorization, and durable closure."""
+
+    @staticmethod
+    def authorization_input_hash(
+        *, certificate: ReusableCertificate, target: RevisionState,
+        policy_hash: str, debit_units: int,
+    ) -> str:
+        return content_hash({
+            "source_certificate_hash": certificate.certificate_hash,
+            "target_revision_hash": target.state_hash,
+            "policy_hash": policy_hash,
+            "debit_units": debit_units,
+        })
+
+    @staticmethod
+    def _authorization_event_valid(
+        event: AuthorizationEvent, decision: CRTDecision,
+        certificate: ReusableCertificate, target: RevisionState,
+    ) -> bool:
+        payload = {
+            "sequence": event.sequence,
+            "task_id": event.task_id,
+            "operation": event.operation,
+            "input_hash": event.input_hash,
+            "manifest_hash": event.manifest_hash,
+            "principal_id": event.principal_id,
+            "action": event.action,
+            "scope": event.scope,
+            "authorized": event.authorized,
+            "reason": event.reason,
+            "previous_event_hash": event.previous_event_hash,
+        }
+        return (
+            content_hash(payload) == event.event_hash
+            and event.event_hash == decision.authorization_event_hash
+            and event.authorized is True
+            and event.principal_id == decision.principal_id
+            and event.operation == "certificate_transfer"
+            and event.action == CRTAction.TRANSFER.value
+            and event.scope == "certificate:transfer"
+            and event.task_id == target.revision_id
+            and event.manifest_hash == decision.policy_hash
+            and event.input_hash == CertificateTransferGuard.authorization_input_hash(
+                certificate=certificate, target=target,
+                policy_hash=decision.policy_hash, debit_units=decision.debit_units,
+            )
+        )
 
     @staticmethod
     def evaluate(
         *, source: RevisionState, target: RevisionState,
         certificate: ReusableCertificate, decision: CRTDecision,
+        authorization_event: AuthorizationEvent,
+        trusted_public_keys: Mapping[str, bytes],
+        ledger: EvidenceLedger,
     ) -> TransferOutcome:
         def abstain(reason: str) -> TransferOutcome:
             return TransferOutcome(Verdict.ABSTAIN, None, reason, decision.decision_hash)
@@ -240,8 +325,16 @@ class CertificateTransferGuard:
             return abstain("source certificate integrity check failed")
         if not decision.integrity_valid():
             return abstain("CRT decision integrity check failed")
+        if not decision.signature_valid(trusted_public_keys):
+            return abstain("CRT decision lacks a valid signature from a trusted reviewer")
+        if not CertificateTransferGuard._authorization_event_valid(
+            authorization_event, decision, certificate, target
+        ):
+            return abstain("authorization event is missing, invalid, mismatched, or out of scope")
         if certificate.verdict is not Verdict.PASS:
             return abstain("only a PASS certificate may be considered for transfer")
+        if certificate.issuer_id == decision.principal_id:
+            return abstain("certificate issuer cannot authorize transfer of their own certificate")
         if certificate.project_id != source.project_id or target.project_id != source.project_id:
             return abstain("source, target, and certificate project identities differ")
         if certificate.revision_hash != source.state_hash:
@@ -268,8 +361,9 @@ class CertificateTransferGuard:
             return abstain("requested slack debit exceeds available certificate slack")
 
         remaining = certificate.remaining_slack_units - decision.debit_units
-        payload = ReusableCertificate._payload(
+        new_payload = ReusableCertificate._payload(
             f"{certificate.certificate_id}:transfer:{decision.decision_id}",
+            certificate.issuer_id,
             certificate.project_id,
             target.state_hash,
             target.requirements_hash,
@@ -279,20 +373,56 @@ class CertificateTransferGuard:
             remaining,
         )
         transferred = ReusableCertificate(
-            certificate_id=payload["certificate_id"],
-            project_id=payload["project_id"],
-            revision_hash=payload["revision_hash"],
-            requirements_hash=payload["requirements_hash"],
-            contract_hash=payload["contract_hash"],
-            evidence_hash=payload["evidence_hash"],
+            certificate_id=new_payload["certificate_id"],
+            issuer_id=new_payload["issuer_id"],
+            project_id=new_payload["project_id"],
+            revision_hash=new_payload["revision_hash"],
+            requirements_hash=new_payload["requirements_hash"],
+            contract_hash=new_payload["contract_hash"],
+            evidence_hash=new_payload["evidence_hash"],
             verdict=Verdict.PASS,
             remaining_slack_units=remaining,
-            certificate_hash=content_hash(payload),
+            certificate_hash=content_hash(new_payload),
         )
+        try:
+            event = ledger.append(
+                event_type="cal.certificate.transfer.accepted",
+                aggregate_id=target.project_id,
+                payload={
+                    "source_certificate_hash": certificate.certificate_hash,
+                    "transferred_certificate_hash": transferred.certificate_hash,
+                    "source_revision_hash": source.state_hash,
+                    "target_revision_hash": target.state_hash,
+                    "crt_decision_hash": decision.decision_hash,
+                    "crt_signature_b64": decision.signature_b64,
+                    "authorization_event_hash": authorization_event.event_hash,
+                    "reviewer_id": decision.principal_id,
+                    "policy_hash": decision.policy_hash,
+                    "slack_before_units": certificate.remaining_slack_units,
+                    "slack_debit_units": decision.debit_units,
+                    "slack_after_units": remaining,
+                },
+            )
+            integrity = ledger.verify()
+            if not integrity.valid:
+                return abstain("evidence ledger integrity failed after transfer append")
+            retained = ledger.replay(aggregate_id=target.project_id)
+            if not any(
+                item.event_hash == event.event_hash
+                and item.event_type == "cal.certificate.transfer.accepted"
+                and item.payload.get("crt_decision_hash") == decision.decision_hash
+                and item.payload.get("transferred_certificate_hash") == transferred.certificate_hash
+                for item in retained
+            ):
+                return abstain("CRT transfer decision could not be confirmed in the evidence ledger")
+        except Exception as exc:  # noqa: BLE001 - ledger failures must never fail open
+            return abstain(f"durable CRT transfer record failed: {type(exc).__name__}")
+
         return TransferOutcome(
             Verdict.PASS,
             transferred,
-            "CRT transfer accepted for the exact immediate child revision; slack debited.",
+            "Signed CRT transfer accepted, authorized, ledger-recorded, and slack-debited.",
             decision.decision_hash,
             decision.debit_units,
+            event.event_hash,
         )
