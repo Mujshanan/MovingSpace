@@ -21,7 +21,8 @@ A transferred certificate can return `PASS` only when all of the following hold:
    source revision, target revision, policy, authorization event, reviewer, and debit.
 7. The decision has a valid Ed25519 signature under the trusted public key registered
    for the reviewer principal.
-8. The authorization event has a valid event hash and is affirmative, bound to the
+8. The authorization event has a valid event hash and an Ed25519 signature from a
+   separately trusted authorization-authority key. It is affirmative, bound to the
    exact target revision and transfer request, and scoped to
    `operation=certificate_transfer`, `action=TRANSFER`,
    `scope=certificate:transfer`.
@@ -88,8 +89,10 @@ The test module covers:
 
 - The trusted Ed25519 public-key registry, key rotation, revocation, hardware custody,
   and reviewer identity proof are host/deployment responsibilities.
-- The authorization event is hash-checked and its exact scope and request binding are
-  checked. The signed CRT decision is the reviewer authorization over that event.
+- Authorization events are signed by a host-controlled authorization-authority key;
+  reviewer decisions are separately signed by the reviewer key. Both signatures must
+  validate. Authority key custody, rotation, revocation, and policy-service isolation
+  remain deployment responsibilities.
 - The SQLite evidence ledger is tamper-evident, not WORM storage. A privileged actor
   able to rewrite the database and recompute its chain remains outside this module's
   protection; external anchoring is still required.
