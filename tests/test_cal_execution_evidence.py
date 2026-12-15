@@ -8,6 +8,15 @@ from cal import (
 )
 
 
+AUTHORITY_KEY = Ed25519PrivateKey.from_private_bytes(bytes(range(1, 33)))
+AUTHORITY_ID = "test-cal-authority"
+AUTHORITY_PUBLIC_KEYS = {
+    AUTHORITY_ID: AUTHORITY_KEY.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+}
+
+
 class PassingVerifier:
     verifier_id = "test.verifier"
 
@@ -170,7 +179,7 @@ def test_incomplete_run_survives_restart_and_is_not_relabelled_solver_failure(tm
                 raise OSError("write interrupted")
             return original(**kwargs)
         monkeypatch.setattr(ledger, "append", fail_after_start)
-        engine = CALEngine(RegistryExecutor({"solve": lambda _: {"ok": True}}), ledger)
+        engine = CALEngine(RegistryExecutor({"solve": lambda _: {"ok": True}}), ledger, trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS)
         import pytest
         with pytest.raises(OSError):
             task = TaskSpec("t-6", "solve")
@@ -261,7 +270,7 @@ def test_artifact_changed_after_admission_is_rejected_at_dispatch(tmp_path, monk
         monkeypatch.setattr(ledger, "append", mutate_after_start)
         engine = CALEngine(
             RegistryExecutor({"solve": lambda _: called.append(True) or {"ok": True}}),
-            ledger,
+            ledger, trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS,
         )
         task = TaskSpec("t-10", "solve")
         with pytest.raises(ValueError, match="changed before dispatch"):
