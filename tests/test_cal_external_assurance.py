@@ -4,6 +4,8 @@ import subprocess
 import sys
 import textwrap
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
 import pytest
 
 from cal import (
@@ -12,6 +14,16 @@ from cal import (
 )
 from cal.attestation import ArtifactAttestation
 from cal.external_assurance import ExternalAssuranceService
+
+
+AUTHORITY_KEY = Ed25519PrivateKey.from_private_bytes(bytes(range(1, 33)))
+AUTHORITY_ID = "external-assurance-authority"
+
+
+def signed_authorization(grants):
+    return AuthorizationService(
+        grants, authority_id=AUTHORITY_ID, signing_key=AUTHORITY_KEY
+    )
 
 
 class TrussVerifier:
@@ -49,7 +61,7 @@ def setup_service(tmp_path):
     ledger = EvidenceLedger(tmp_path / "cal.sqlite")
     service = ExternalAssuranceService(
         ledger=ledger,
-        authorization=AuthorizationService(grants),
+        authorization=signed_authorization(grants),
         principal_id="host-service",
         artifact_roots=(artifact_dir,),
         verifiers={TrussVerifier.verifier_id: TrussVerifier()},
@@ -105,7 +117,7 @@ def test_external_admission_and_verification_are_durable_and_single_use(tmp_path
 
     # Reconstruct the service over the same durable ledger, as after process restart.
     from cal import AuthorizationGrant, AuthorizationService
-    restored_auth = AuthorizationService({
+    restored_auth = signed_authorization({
         "host-service": AuthorizationGrant(
             "host-service", frozenset({"linear_static_truss"}), frozenset({"execute"})
         )
@@ -183,6 +195,7 @@ def test_ndjson_stdio_round_trip_across_two_processes(tmp_path):
     child = textwrap.dedent("""
         import sys
         from cal import AuthorizationGrant, AuthorizationService, EvidenceLedger, Verdict, VerificationResult
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
         from cal.external_assurance import ExternalAssuranceService, serve_stdio
 
         class ChildVerifier:
@@ -203,7 +216,8 @@ def test_ndjson_stdio_round_trip_across_two_processes(tmp_path):
             "host-service": AuthorizationGrant(
                 "host-service", frozenset({"linear_static_truss"}), frozenset({"execute"})
             )
-        })
+        }, authority_id="external-assurance-authority",
+           signing_key=Ed25519PrivateKey.from_private_bytes(bytes(range(1, 33))))
         service = ExternalAssuranceService(
             ledger=ledger, authorization=auth, principal_id="host-service",
             artifact_roots=(sys.argv[2],),
