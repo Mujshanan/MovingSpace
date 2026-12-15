@@ -86,6 +86,23 @@ class ReusableCertificate:
     remaining_slack_units: int
     certificate_hash: str
 
+    def __post_init__(self) -> None:
+        for name in ("certificate_id", "issuer_id", "project_id"):
+            _require_text(getattr(self, name), name)
+        for name in (
+            "revision_hash", "requirements_hash", "contract_hash",
+            "evidence_hash", "certificate_hash",
+        ):
+            _require_hash(getattr(self, name), name)
+        if not isinstance(self.verdict, Verdict):
+            raise TypeError("verdict must be a Verdict")
+        if isinstance(self.remaining_slack_units, bool) or not isinstance(
+            self.remaining_slack_units, int
+        ):
+            raise TypeError("remaining_slack_units must be an integer")
+        if self.remaining_slack_units < 0:
+            raise ValueError("remaining_slack_units must be non-negative")
+
     @staticmethod
     def _payload(
         certificate_id: str, issuer_id: str, project_id: str, revision_hash: str,
@@ -165,6 +182,22 @@ class CRTDecision:
     reason: str
     decision_hash: str
     signature_b64: str
+
+    def __post_init__(self) -> None:
+        for name in ("decision_id", "principal_id", "reason", "signature_b64"):
+            _require_text(getattr(self, name), name)
+        for name in (
+            "source_certificate_hash", "source_revision_hash",
+            "target_revision_hash", "policy_hash", "authorization_event_hash",
+            "decision_hash",
+        ):
+            _require_hash(getattr(self, name), name)
+        if not isinstance(self.action, CRTAction):
+            raise TypeError("action must be a CRTAction")
+        if isinstance(self.debit_units, bool) or not isinstance(self.debit_units, int):
+            raise TypeError("debit_units must be an integer")
+        if self.debit_units < 0:
+            raise ValueError("debit_units must be non-negative")
 
     @staticmethod
     def _payload(
