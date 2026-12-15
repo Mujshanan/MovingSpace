@@ -1,3 +1,6 @@
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
 from cal import (
     ArtifactAttestation, AuthorizationGrant, AuthorizationService, CALEngine, EvidenceLedger,
     ExecutionStatus, RegistryExecutor, TaskSpec, Verdict, VerificationResult,
@@ -44,7 +47,7 @@ def authorization(task):
             operations=frozenset({task.operation}),
             scopes=frozenset({"execute"}),
         )
-    })
+    }, authority_id=AUTHORITY_ID, signing_key=AUTHORITY_KEY)
     return service.authorize(
         task_id=task.task_id, operation=task.operation, input_hash=task.input_hash,
         manifest=manifest(), principal_id="engineer-1", action="execute", scope="execute",
@@ -94,7 +97,7 @@ def test_success_persists_bound_start_execution_verification_and_terminal(tmp_pa
 
 def test_execution_failure_is_recorded_and_verification_abstains(tmp_path):
     with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
-        engine = CALEngine(RegistryExecutor({}), ledger)
+        engine = CALEngine(RegistryExecutor({}), ledger, trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS)
         task = TaskSpec("t-2", "missing")
         record = engine.run(task, PassingVerifier(), version_manifest=manifest(),
                             authorization_event=authorization(task),
@@ -109,7 +112,7 @@ def test_execution_failure_is_recorded_and_verification_abstains(tmp_path):
 
 def test_verifier_exception_is_persisted_as_abstain(tmp_path):
     with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:
-        engine = CALEngine(RegistryExecutor({"solve": lambda _: {"ok": True}}), ledger)
+        engine = CALEngine(RegistryExecutor({"solve": lambda _: {"ok": True}}), ledger, trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS, trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS)
         task = TaskSpec("t-3", "solve")
         record = engine.run(task, RaisingVerifier(), version_manifest=manifest(),
                             authorization_event=authorization(task),
@@ -127,7 +130,7 @@ def test_start_append_failure_prevents_dispatch(tmp_path, monkeypatch):
                 raise OSError("disk unavailable")
             return original(**kwargs)
         monkeypatch.setattr(ledger, "append", fail_start)
-        engine = CALEngine(RegistryExecutor({"solve": lambda _: called.append(True) or {}}), ledger)
+        engine = CALEngine(RegistryExecutor({"solve": lambda _: called.append(True) or {}}), ledger, trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS)
         task = TaskSpec("t-4", "solve")
         import pytest
         with pytest.raises(OSError):
