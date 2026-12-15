@@ -151,7 +151,7 @@ def test_authorization_authority_and_reviewer_must_be_distinct(tmp_path):
     )
     outcome = evaluate(source, target, context)
     assert outcome.verdict is Verdict.ABSTAIN
-    assert "authorization event is unsigned" in outcome.reason
+    assert "not separated from the reviewer" in outcome.reason
     assert context[4].replay() == ()
 
 
