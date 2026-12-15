@@ -131,7 +131,7 @@ class CALEngine:
                 for field in (
                     "sequence", "task_id", "operation", "input_hash",
                     "manifest_hash", "principal_id", "action", "scope",
-                    "authorized", "reason", "previous_event_hash", "event_hash",
+                    "authorized", "reason", "previous_event_hash", "authority_id", "event_hash",
                 )
             }
             auth_unsigned = {key: value for key, value in auth_payload.items() if key != "event_hash"}
