@@ -128,11 +128,11 @@ These estimates describe CAL-specific readiness and are not additive.
 
 | Release target | Estimated completion | Remaining major gates |
 |---|---:|---|
-| CAL core controlled prototype | **50%** | Review/merge PRs #71/#72; manifest hardening; adversarial benchmark; recovery and replay acceptance |
+| CAL core controlled prototype | **52%** | Review/merge PRs #71/#72; manifest hardening; adversarial benchmark; recovery and replay acceptance |
 | CAL-integrated Tessera pilot | **35%** | TRUSS-001; clean-checkout cross-process workflow; exact evidence reproduction; engineer review |
 | Hardened production assurance service | **20%** | OS isolation, cryptographic attestation, stronger durable storage, license, operations/security qualification |
 
-Confidence is medium-low: CI evidence is available for specific open PR heads, but merge/release state and all acceptance criteria have not been independently completed.
+Confidence is medium: exact-head PR #74 CI is green, but the branch is still draft and unmerged; PR #71/#72 reconciliation, CAL-ADV-001, cross-language parity, and the integrated pilot remain open.
 
 ## 9. Session handover format
 
