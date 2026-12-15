@@ -14,8 +14,7 @@ from typing import Any, Mapping, Protocol
 
 from .attestation import ArtifactAttestation
 from .contracts import TaskSpec, Verdict, content_hash
-from .governance import (AuthorizationEvent, AuthorizationService, VersionManifest,
-                         verify_authorization_event_signature)
+from .governance import AuthorizationEvent, AuthorizationService, VersionManifest
 from .ledger import EvidenceLedger
 
 PROTOCOL = "cal.external-assurance/1"
