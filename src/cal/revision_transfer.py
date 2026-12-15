@@ -24,7 +24,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 
 from .contracts import Verdict, content_hash
 from .governance import AuthorizationEvent
-from .ledger import EvidenceLedger
+from .ledger import DuplicateLedgerEvent, EvidenceLedger
 
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -435,7 +435,7 @@ class CertificateTransferGuard:
             certificate_hash=content_hash(new_payload),
         )
         try:
-            event = ledger.append(
+            event = ledger.append_once(
                 event_type="cal.certificate.transfer.accepted",
                 aggregate_id=target.project_id,
                 payload={
@@ -452,6 +452,10 @@ class CertificateTransferGuard:
                     "slack_debit_units": decision.debit_units,
                     "slack_after_units": remaining,
                 },
+                unique_fields={
+                    "source_certificate_hash": certificate.certificate_hash,
+                    "crt_decision_hash": decision.decision_hash,
+                },
             )
             integrity = ledger.verify()
             if not integrity.valid:
@@ -465,6 +469,8 @@ class CertificateTransferGuard:
                 for item in retained
             ):
                 return abstain("CRT transfer decision could not be confirmed in the evidence ledger")
+        except DuplicateLedgerEvent:
+            return abstain("source certificate or CRT decision has already been consumed")
         except Exception as exc:  # noqa: BLE001 - ledger failures must never fail open
             return abstain(f"durable CRT transfer record failed: {type(exc).__name__}")
 
