@@ -309,6 +309,7 @@ class CertificateTransferGuard:
                 authority_signature_valid = False
         return (
             authority_signature_valid
+            and event.authority_id != decision.principal_id
             and content_hash(payload) == event.event_hash
             and event.event_hash == decision.authorization_event_hash
             and event.authorized is True
@@ -391,6 +392,23 @@ class CertificateTransferGuard:
             return abstain("a positive, explicit slack debit is required for transfer")
         if decision.debit_units > certificate.remaining_slack_units:
             return abstain("requested slack debit exceeds available certificate slack")
+
+        try:
+            ledger_integrity = ledger.verify()
+            if not ledger_integrity.valid:
+                return abstain("evidence ledger integrity failed before transfer")
+            prior_transfers = [
+                item for item in ledger.replay()
+                if item.event_type == "cal.certificate.transfer.accepted"
+            ]
+            if any(
+                item.payload.get("source_certificate_hash") == certificate.certificate_hash
+                or item.payload.get("crt_decision_hash") == decision.decision_hash
+                for item in prior_transfers
+            ):
+                return abstain("source certificate or CRT decision has already been consumed")
+        except Exception as exc:  # noqa: BLE001 - replay checks must fail closed
+            return abstain(f"evidence ledger replay check failed: {type(exc).__name__}")
 
         remaining = certificate.remaining_slack_units - decision.debit_units
         new_payload = ReusableCertificate._payload(
