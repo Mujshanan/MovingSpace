@@ -280,6 +280,7 @@ class CertificateTransferGuard:
     def _authorization_event_valid(
         event: AuthorizationEvent, decision: CRTDecision,
         certificate: ReusableCertificate, target: RevisionState,
+        trusted_authority_public_keys: Mapping[str, bytes],
     ) -> bool:
         payload = {
             "sequence": event.sequence,
@@ -293,9 +294,22 @@ class CertificateTransferGuard:
             "authorized": event.authorized,
             "reason": event.reason,
             "previous_event_hash": event.previous_event_hash,
+            "authority_id": event.authority_id,
         }
+        raw_authority_key = trusted_authority_public_keys.get(event.authority_id)
+        authority_signature_valid = False
+        if isinstance(raw_authority_key, bytes) and len(raw_authority_key) == 32:
+            try:
+                signature = base64.b64decode(event.signature_b64, validate=True)
+                Ed25519PublicKey.from_public_bytes(raw_authority_key).verify(
+                    signature, event.event_hash.encode("ascii")
+                )
+                authority_signature_valid = True
+            except (ValueError, TypeError, binascii.Error, InvalidSignature):
+                authority_signature_valid = False
         return (
-            content_hash(payload) == event.event_hash
+            authority_signature_valid
+            and content_hash(payload) == event.event_hash
             and event.event_hash == decision.authorization_event_hash
             and event.authorized is True
             and event.principal_id == decision.principal_id
@@ -316,6 +330,7 @@ class CertificateTransferGuard:
         certificate: ReusableCertificate, decision: CRTDecision,
         authorization_event: AuthorizationEvent,
         trusted_public_keys: Mapping[str, bytes],
+        trusted_authority_public_keys: Mapping[str, bytes],
         ledger: EvidenceLedger,
     ) -> TransferOutcome:
         def abstain(reason: str) -> TransferOutcome:
@@ -341,12 +356,13 @@ class CertificateTransferGuard:
             return abstain("CRT decision lacks a valid signature from a trusted reviewer")
         try:
             authorization_valid = CertificateTransferGuard._authorization_event_valid(
-                authorization_event, decision, certificate, target
+                authorization_event, decision, certificate, target,
+                trusted_authority_public_keys,
             )
         except Exception:  # noqa: BLE001 - malformed authorization must fail closed
             authorization_valid = False
         if not authorization_valid:
-            return abstain("authorization event is missing, invalid, mismatched, or out of scope")
+            return abstain("authorization event is unsigned, invalid, mismatched, or out of scope")
         if certificate.verdict is not Verdict.PASS:
             return abstain("only a PASS certificate may be considered for transfer")
         if certificate.issuer_id == decision.principal_id:
