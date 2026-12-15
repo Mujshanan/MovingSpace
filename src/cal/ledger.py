@@ -483,7 +483,10 @@ class EvidenceLedger:
         else:
             auth_event = authorization_events[0]
             auth = dict(auth_event.payload)
-            auth_unsigned = {\n                key: value for key, value in auth.items()\n                if key not in {"event_hash", "signature_b64"}\n            }
+            auth_unsigned = {
+                key: value for key, value in auth.items()
+                if key not in {"event_hash", "signature_b64"}
+            }
             if content_hash(auth_unsigned) != authorization_hash:
                 errors.append("authorization event's own hash is invalid")
             if auth_event.sequence >= (start.sequence if start else 0):
