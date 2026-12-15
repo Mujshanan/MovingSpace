@@ -6,9 +6,12 @@ provide durable, signed, non-repudiable audit storage.
 """
 from __future__ import annotations
 
+import base64
 from dataclasses import asdict, dataclass
 from enum import Enum
 from typing import Mapping
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from .contracts import Verdict, content_hash
 
@@ -59,7 +62,9 @@ class AuthorizationEvent:
     authorized: bool
     reason: str
     previous_event_hash: str | None
+    authority_id: str
     event_hash: str
+    signature_b64: str
 
 
 class AuthorizationDenied(PermissionError):
@@ -69,8 +74,18 @@ class AuthorizationDenied(PermissionError):
 class AuthorizationService:
     """Fail-closed authorization against an explicit, host-supplied grant registry."""
 
-    def __init__(self, grants: Mapping[str, AuthorizationGrant]):
+    def __init__(
+        self,
+        grants: Mapping[str, AuthorizationGrant],
+        *,
+        authority_id: str = "",
+        signing_key: Ed25519PrivateKey | None = None,
+    ):
         self._grants = dict(grants)
+        self._authority_id = authority_id
+        self._signing_key = signing_key
+        if signing_key is not None and not authority_id.strip():
+            raise ValueError("a signing authorization authority requires a non-empty authority_id")
         if any(key != grant.principal_id for key, grant in self._grants.items()):
             raise ValueError("grant registry keys must match principal IDs")
         self._events: list[AuthorizationEvent] = []
@@ -123,8 +138,16 @@ class AuthorizationService:
             "previous_event_hash": (
                 self._events[-1].event_hash if self._events else None
             ),
+            "authority_id": self._authority_id,
         }
-        event = AuthorizationEvent(**payload, event_hash=content_hash(payload))
+        event_hash = content_hash(payload)
+        signature_b64 = (
+            base64.b64encode(self._signing_key.sign(event_hash.encode("ascii"))).decode("ascii")
+            if self._signing_key is not None else ""
+        )
+        event = AuthorizationEvent(
+            **payload, event_hash=event_hash, signature_b64=signature_b64
+        )
         self._events.append(event)
         return event
 
