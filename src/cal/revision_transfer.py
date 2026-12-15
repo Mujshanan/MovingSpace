@@ -363,7 +363,7 @@ class CertificateTransferGuard:
         except Exception:  # noqa: BLE001 - malformed authorization must fail closed
             authorization_valid = False
         if not authorization_valid:
-            return abstain("authorization event is unsigned, invalid, mismatched, or out of scope")
+            return abstain("authorization event is unsigned, invalid, mismatched, out of scope, or not separated from the reviewer")
         if certificate.verdict is not Verdict.PASS:
             return abstain("only a PASS certificate may be considered for transfer")
         if certificate.issuer_id == decision.principal_id:
