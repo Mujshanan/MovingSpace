@@ -42,7 +42,7 @@ def states():
 
 
 def make_context(source, target, tmp_path, *, issuer="design-engineer", reviewer="independent-reviewer",
-                 verdict=Verdict.PASS, slack=100, debit=25, action=CRTAction.TRANSFER):
+                 verdict=Verdict.PASS, slack=100, debit=25, action=CRTAction.TRANSFER,\n                 authority_id="cal-authz-01"):
     private_key = Ed25519PrivateKey.generate()
     authority_key = Ed25519PrivateKey.generate()
     public_key = private_key.public_key().public_bytes(
@@ -67,7 +67,7 @@ def make_context(source, target, tmp_path, *, issuer="design-engineer", reviewer
         serialization.Encoding.Raw, serialization.PublicFormat.Raw
     )
     authorization = AuthorizationService(
-        {reviewer: grant}, authority_id="cal-authz-01", signing_key=authority_key
+        {reviewer: grant}, authority_id=authority_id, signing_key=authority_key
     ).authorize(
         task_id=target.revision_id, operation="certificate_transfer", input_hash=input_hash,
         manifest=manifest, principal_id=reviewer, action=CRTAction.TRANSFER.value,
@@ -86,7 +86,7 @@ def make_context(source, target, tmp_path, *, issuer="design-engineer", reviewer
     ledger = EvidenceLedger(tmp_path / "evidence.sqlite")
     return (
         certificate, decision, authorization, {reviewer: public_key}, ledger,
-        private_key, {"cal-authz-01": authority_public_key},
+        private_key, {authority_id: authority_public_key},
     )
 
 
@@ -123,6 +123,34 @@ def test_untrusted_reviewer_key_abstains_without_ledger_pass(tmp_path):
     outcome = evaluate(source, target, tuple(context))
     assert outcome.verdict is Verdict.ABSTAIN
     assert outcome.certificate is None
+    assert context[4].replay() == ()
+
+
+
+def test_same_certificate_and_decision_cannot_be_replayed(tmp_path):
+    source, target = states()
+    context = make_context(source, target, tmp_path)
+    first = evaluate(source, target, context)
+    second = evaluate(source, target, context)
+    assert first.verdict is Verdict.PASS
+    assert second.verdict is Verdict.ABSTAIN
+    assert "already been consumed" in second.reason
+    accepted = [
+        event for event in context[4].replay()
+        if event.event_type == "cal.certificate.transfer.accepted"
+    ]
+    assert len(accepted) == 1
+
+
+def test_authorization_authority_and_reviewer_must_be_distinct(tmp_path):
+    source, target = states()
+    context = make_context(
+        source, target, tmp_path,
+        reviewer="cal-authz-01", authority_id="cal-authz-01",
+    )
+    outcome = evaluate(source, target, context)
+    assert outcome.verdict is Verdict.ABSTAIN
+    assert "authorization event is unsigned" in outcome.reason
     assert context[4].replay() == ()
 
 
