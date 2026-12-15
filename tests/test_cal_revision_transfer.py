@@ -314,7 +314,7 @@ def test_ledger_failure_abstains(tmp_path):
     outcome = evaluate(source, target, context)
     assert outcome.verdict is Verdict.ABSTAIN
     assert outcome.certificate is None
-    assert "durable CRT transfer record failed" in outcome.reason
+    assert "evidence ledger integrity failed before transfer" in outcome.reason
 
 
 def test_project_identity_mismatch_abstains(tmp_path):
