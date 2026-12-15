@@ -62,7 +62,8 @@ class ExternalAssuranceService:
                 "operation": event.operation, "input_hash": event.input_hash,
                 "manifest_hash": event.manifest_hash, "principal_id": event.principal_id,
                 "action": event.action, "scope": event.scope, "authorized": event.authorized,
-                "reason": event.reason, "previous_event_hash": event.previous_event_hash,\n                "authority_id": event.authority_id,
+                "reason": event.reason, "previous_event_hash": event.previous_event_hash,
+                "authority_id": event.authority_id,
             }
             if event.sequence != index or event.previous_event_hash != previous:
                 raise RuntimeError("persisted CAL authorization chain is discontinuous")
@@ -360,5 +361,6 @@ def serve_stdio(service: ExternalAssuranceService) -> None:
                 print(f"CAL sidecar request rejected: {type(exc).__name__}: {exc}", file=sys.stderr)
                 response = {"protocol": PROTOCOL, "request_id": None, "ok": False,
                             "decision": "ABSTAIN", "error_code": "INVALID_REQUEST"}
-        sys.stdout.write(json.dumps(response, sort_keys=True, separators=(",", ":"), allow_nan=False) + "\n")
+        sys.stdout.write(json.dumps(response, sort_keys=True, separators=(",", ":"), allow_nan=False) + "
+")
         sys.stdout.flush()
