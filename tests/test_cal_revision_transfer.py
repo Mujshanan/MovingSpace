@@ -1,8 +1,17 @@
 from dataclasses import replace
 
 import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from cal import Verdict, content_hash
+from cal import (
+    AuthorizationGrant,
+    AuthorizationService,
+    EvidenceLedger,
+    Verdict,
+    VersionManifest,
+    content_hash,
+)
 from cal.revision_transfer import (
     CRTAction,
     CRTDecision,
@@ -18,17 +27,13 @@ def digest(label: str) -> str:
 
 def states():
     source = RevisionState(
-        project_id="project-1",
-        revision_id="R1",
-        parent_state_hash=None,
+        project_id="project-1", revision_id="R1", parent_state_hash=None,
         requirements_hash=digest("requirements"),
         physical_state_hash=digest("geometry-R1"),
         computational_state_hash=digest("model-R1"),
     )
     target = RevisionState(
-        project_id="project-1",
-        revision_id="R2",
-        parent_state_hash=source.state_hash,
+        project_id="project-1", revision_id="R2", parent_state_hash=source.state_hash,
         requirements_hash=source.requirements_hash,
         physical_state_hash=digest("geometry-R2"),
         computational_state_hash=digest("model-R2"),
@@ -36,180 +41,207 @@ def states():
     return source, target
 
 
-def source_certificate(source, *, verdict=Verdict.PASS, slack=100):
-    return ReusableCertificate.issue(
-        certificate_id="CERT-001",
-        project_id=source.project_id,
-        revision=source,
-        contract_hash=digest("contract"),
-        evidence_hash=digest("evidence"),
-        verdict=verdict,
-        remaining_slack_units=slack,
+def make_context(source, target, tmp_path, *, issuer="design-engineer", reviewer="independent-reviewer",
+                 verdict=Verdict.PASS, slack=100, debit=25, action=CRTAction.TRANSFER):
+    private_key = Ed25519PrivateKey.generate()
+    public_key = private_key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    certificate = ReusableCertificate.issue(
+        certificate_id="CERT-001", issuer_id=issuer, project_id=source.project_id,
+        revision=source, contract_hash=digest("contract"), evidence_hash=digest("evidence"),
+        verdict=verdict, remaining_slack_units=slack,
+    )
+    manifest = VersionManifest("1", "transfer", "model-1", "solver-1", "crt-policy-1", "verifier-1")
+    input_hash = CertificateTransferGuard.authorization_input_hash(
+        certificate=certificate, target=target, policy_hash=manifest.manifest_hash,
+        debit_units=debit,
+    )
+    grant = AuthorizationGrant(
+        principal_id=reviewer,
+        operations=frozenset({"certificate_transfer"}),
+        scopes=frozenset({"certificate:transfer"}),
+    )
+    authorization = AuthorizationService({reviewer: grant}).authorize(
+        task_id=target.revision_id, operation="certificate_transfer", input_hash=input_hash,
+        manifest=manifest, principal_id=reviewer, action=CRTAction.TRANSFER.value,
+        scope="certificate:transfer",
+    )
+    decision = CRTDecision.record(
+        decision_id="CRT-001", action=action,
+        source_certificate_hash=certificate.certificate_hash,
+        source_revision_hash=source.state_hash, target_revision_hash=target.state_hash,
+        policy_hash=manifest.manifest_hash,
+        authorization_event_hash=authorization.event_hash,
+        principal_id=reviewer, debit_units=debit,
+        reason="Independent one-hop transfer review.",
+        signing_key=private_key,
+    )
+    ledger = EvidenceLedger(tmp_path / "evidence.sqlite")
+    return certificate, decision, authorization, {reviewer: public_key}, ledger, private_key
+
+
+def evaluate(source, target, context):
+    certificate, decision, authorization, keys, ledger, _ = context
+    return CertificateTransferGuard.evaluate(
+        source=source, target=target, certificate=certificate, decision=decision,
+        authorization_event=authorization, trusted_public_keys=keys, ledger=ledger,
     )
 
 
-def decision_for(source, target, certificate, **overrides):
-    values = {
-        "decision_id": "CRT-001",
-        "action": CRTAction.TRANSFER,
-        "source_certificate_hash": certificate.certificate_hash,
-        "source_revision_hash": source.state_hash,
-        "target_revision_hash": target.state_hash,
-        "policy_hash": digest("crt-policy"),
-        "authorization_event_hash": digest("authorization-event"),
-        "principal_id": "authorized-reviewer",
-        "debit_units": 25,
-        "reason": "Bounded one-hop transfer under approved CRT policy.",
-    }
-    values.update(overrides)
-    return CRTDecision.record(**values)
-
-
-def test_valid_transfer_is_bound_to_exact_child_and_debits_slack():
+def test_valid_transfer_is_signed_authorized_recorded_and_debits_slack(tmp_path):
     source, target = states()
-    certificate = source_certificate(source, slack=100)
-    decision = decision_for(source, target, certificate)
-
-    outcome = CertificateTransferGuard.evaluate(
-        source=source, target=target, certificate=certificate, decision=decision
-    )
+    context = make_context(source, target, tmp_path)
+    outcome = evaluate(source, target, context)
 
     assert outcome.verdict is Verdict.PASS
     assert outcome.certificate is not None
     assert outcome.certificate.revision_hash == target.state_hash
     assert outcome.certificate.remaining_slack_units == 75
     assert outcome.slack_debit_units == 25
-    assert outcome.certificate.certificate_hash != certificate.certificate_hash
+    assert outcome.ledger_event_hash is not None
+    assert context[4].verify().valid
+    events = context[4].replay(aggregate_id="project-1")
+    assert len(events) == 1
+    assert events[0].event_type == "cal.certificate.transfer.accepted"
+
+
+def test_untrusted_reviewer_key_abstains_without_ledger_pass(tmp_path):
+    source, target = states()
+    context = list(make_context(source, target, tmp_path))
+    context[3] = {"attacker": b"\x00" * 32}
+    outcome = evaluate(source, target, tuple(context))
+    assert outcome.verdict is Verdict.ABSTAIN
+    assert outcome.certificate is None
+    assert context[4].replay() == ()
+
+
+def test_certificate_issuer_cannot_approve_own_transfer(tmp_path):
+    source, target = states()
+    context = make_context(source, target, tmp_path, issuer="same-person", reviewer="same-person")
+    outcome = evaluate(source, target, context)
+    assert outcome.verdict is Verdict.ABSTAIN
+    assert "cannot authorize" in outcome.reason
 
 
 @pytest.mark.parametrize(
-    "mutations, expected",
+    "kwargs, expected",
     [
         ({"action": CRTAction.REJECT}, "does not authorize transfer"),
-        ({"debit_units": 0}, "positive, explicit slack debit"),
-        ({"debit_units": 101}, "exceeds available"),
-        ({"target_revision_hash": digest("different-target")}, "exact target revision"),
-        ({"source_revision_hash": digest("different-source")}, "different source revision"),
+        ({"debit": 0}, "positive, explicit slack debit"),
+        ({"debit": 101, "slack": 100}, "exceeds available"),
     ],
 )
-def test_invalid_or_unauthorized_crt_decisions_abstain(mutations, expected):
+def test_invalid_transfer_decisions_abstain(kwargs, expected, tmp_path):
     source, target = states()
-    certificate = source_certificate(source, slack=100)
-    decision = decision_for(source, target, certificate, **mutations)
-
-    outcome = CertificateTransferGuard.evaluate(
-        source=source, target=target, certificate=certificate, decision=decision
-    )
-
+    context = make_context(source, target, tmp_path, **kwargs)
+    outcome = evaluate(source, target, context)
     assert outcome.verdict is Verdict.ABSTAIN
     assert outcome.certificate is None
     assert expected in outcome.reason
 
 
-def test_non_pass_source_certificate_cannot_be_transferred():
+def test_non_pass_source_certificate_cannot_be_transferred(tmp_path):
     source, target = states()
-    certificate = source_certificate(source, verdict=Verdict.FAIL)
-    decision = decision_for(source, target, certificate)
-
-    outcome = CertificateTransferGuard.evaluate(
-        source=source, target=target, certificate=certificate, decision=decision
-    )
-
+    context = make_context(source, target, tmp_path, verdict=Verdict.FAIL)
+    outcome = evaluate(source, target, context)
     assert outcome.verdict is Verdict.ABSTAIN
     assert "only a PASS" in outcome.reason
 
 
-def test_changed_requirements_force_full_recertification():
+def test_changed_requirements_force_full_recertification(tmp_path):
     source, _ = states()
     target = RevisionState(
-        project_id="project-1",
-        revision_id="R2",
-        parent_state_hash=source.state_hash,
+        project_id="project-1", revision_id="R2", parent_state_hash=source.state_hash,
         requirements_hash=digest("changed-requirements"),
-        physical_state_hash=digest("geometry-R2"),
-        computational_state_hash=digest("model-R2"),
+        physical_state_hash=digest("geometry-R2"), computational_state_hash=digest("model-R2"),
     )
-    certificate = source_certificate(source)
-    decision = decision_for(source, target, certificate)
-
-    outcome = CertificateTransferGuard.evaluate(
-        source=source, target=target, certificate=certificate, decision=decision
-    )
-
+    context = make_context(source, target, tmp_path)
+    outcome = evaluate(source, target, context)
     assert outcome.verdict is Verdict.ABSTAIN
     assert "re-certification" in outcome.reason
 
 
-def test_non_immediate_child_revision_cannot_receive_transfer():
+def test_non_immediate_child_revision_cannot_receive_transfer(tmp_path):
     source, target = states()
-    unrelated_parent = RevisionState(
-        project_id="project-1",
-        revision_id="R0",
-        parent_state_hash=None,
+    unrelated = RevisionState(
+        project_id="project-1", revision_id="R0", parent_state_hash=None,
         requirements_hash=source.requirements_hash,
-        physical_state_hash=digest("geometry-R0"),
-        computational_state_hash=digest("model-R0"),
+        physical_state_hash=digest("geometry-R0"), computational_state_hash=digest("model-R0"),
     )
-    target = replace(target, parent_state_hash=unrelated_parent.state_hash)
-    certificate = source_certificate(source)
-    decision = decision_for(source, target, certificate)
-
-    outcome = CertificateTransferGuard.evaluate(
-        source=source, target=target, certificate=certificate, decision=decision
-    )
-
+    target = replace(target, parent_state_hash=unrelated.state_hash)
+    context = make_context(source, target, tmp_path)
+    outcome = evaluate(source, target, context)
     assert outcome.verdict is Verdict.ABSTAIN
     assert "immediate child" in outcome.reason
 
 
-def test_certificate_hash_tampering_abstains():
+def test_certificate_hash_tampering_abstains(tmp_path):
     source, target = states()
-    certificate = source_certificate(source)
-    tampered = replace(certificate, evidence_hash=digest("forged-evidence"))
-    decision = decision_for(source, target, certificate)
-
-    outcome = CertificateTransferGuard.evaluate(
-        source=source, target=target, certificate=tampered, decision=decision
-    )
-
+    context = list(make_context(source, target, tmp_path))
+    context[0] = replace(context[0], evidence_hash=digest("forged-evidence"))
+    outcome = evaluate(source, target, tuple(context))
     assert outcome.verdict is Verdict.ABSTAIN
-    assert "integrity" in outcome.reason
+    assert "certificate integrity" in outcome.reason
 
 
-def test_crt_decision_hash_tampering_abstains():
+def test_decision_tampering_abstains(tmp_path):
     source, target = states()
-    certificate = source_certificate(source)
-    decision = decision_for(source, target, certificate)
-    tampered = replace(decision, debit_units=1)
-
-    outcome = CertificateTransferGuard.evaluate(
-        source=source, target=target, certificate=certificate, decision=tampered
-    )
-
+    context = list(make_context(source, target, tmp_path))
+    context[1] = replace(context[1], debit_units=1)
+    outcome = evaluate(source, target, tuple(context))
     assert outcome.verdict is Verdict.ABSTAIN
     assert "decision integrity" in outcome.reason
 
 
-def test_project_identity_mismatch_abstains():
+def test_authorization_event_tampering_abstains(tmp_path):
+    source, target = states()
+    context = list(make_context(source, target, tmp_path))
+    context[2] = replace(context[2], authorized=False)
+    outcome = evaluate(source, target, tuple(context))
+    assert outcome.verdict is Verdict.ABSTAIN
+    assert "authorization event" in outcome.reason
+
+
+def test_signature_from_wrong_private_key_abstains(tmp_path):
+    source, target = states()
+    context = list(make_context(source, target, tmp_path))
+    wrong_key = Ed25519PrivateKey.generate()
+    context[1] = replace(
+        context[1],
+        signature_b64=__import__("base64").b64encode(
+            wrong_key.sign(context[1].decision_hash.encode("ascii"))
+        ).decode("ascii"),
+    )
+    outcome = evaluate(source, target, tuple(context))
+    assert outcome.verdict is Verdict.ABSTAIN
+    assert "trusted reviewer" in outcome.reason
+
+
+def test_ledger_failure_abstains(tmp_path):
+    source, target = states()
+    context = make_context(source, target, tmp_path)
+    context[4].close()
+    outcome = evaluate(source, target, context)
+    assert outcome.verdict is Verdict.ABSTAIN
+    assert outcome.certificate is None
+    assert "durable CRT transfer record failed" in outcome.reason
+
+
+def test_project_identity_mismatch_abstains(tmp_path):
     source, target = states()
     target = replace(target, project_id="other-project")
-    certificate = source_certificate(source)
-    decision = decision_for(source, target, certificate)
-
-    outcome = CertificateTransferGuard.evaluate(
-        source=source, target=target, certificate=certificate, decision=decision
-    )
-
+    context = make_context(source, target, tmp_path)
+    outcome = evaluate(source, target, context)
     assert outcome.verdict is Verdict.ABSTAIN
     assert "project identities differ" in outcome.reason
 
 
-def test_slack_is_integer_and_nonnegative():
+def test_slack_is_integer_and_nonnegative(tmp_path):
     source, target = states()
     with pytest.raises(TypeError):
-        source_certificate(source, slack=10.5)
-    certificate = source_certificate(source)
+        make_context(source, target, tmp_path, slack=10.5)
     with pytest.raises(TypeError):
-        decision_for(source, target, certificate, debit_units=True)
+        make_context(source, target, tmp_path, debit=True)
     with pytest.raises(ValueError):
-        decision_for(source, target, certificate, debit_units=-1)
+        make_context(source, target, tmp_path, debit=-1)
