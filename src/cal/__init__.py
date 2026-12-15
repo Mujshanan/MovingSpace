@@ -18,12 +18,18 @@ from .runtime import RuntimeAttestation, RuntimeFileMeasurement, RuntimeVerifica
 from .supervisor import (
     BundleFile, ExecutionBundle, ExecutionReceipt, StagedBundle, SupervisedProcessRunner,
 )
+from .revision_transfer import (
+    CRTAction, CRTDecision, CertificateTransferGuard, ReusableCertificate,
+    RevisionState, TransferOutcome,
+)
 from .lifecycle import (
     AdapterCapabilities, InvalidTransition, LifecycleEvent, RetryPolicy, TaskLifecycle, TaskState,
 )
 
 __all__ = [
     "AdapterCapabilities", "ArtifactAttestation", "ArtifactDigest", "ArtifactVerification",
+    "CRTAction", "CRTDecision", "CertificateTransferGuard", "ReusableCertificate",
+    "RevisionState", "TransferOutcome",
     "AuthorizationDenied", "AuthorizationEvent", "AuthorizationGrant", "AuthorizationService",
     "BundleFile", "CALEngine", "ExecutionBundle", "ExecutionReceipt", "ExecutionResult",
     "ExecutionStatus", "EvidenceLedger", "ExternalAssuranceService", "IncompleteRun", "InvalidTransition", "LedgerEvent",

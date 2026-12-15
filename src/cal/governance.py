@@ -1,16 +1,44 @@
 """Version-bound authorization and human-override controls for CAL-003.
 
-This is an in-memory policy prototype. Principal identities and grants are trusted
-configuration supplied by the host; this module does not authenticate people or
-provide durable, signed, non-repudiable audit storage.
+Principal identities and grants remain host-trusted configuration. Authorization
+events can be signed by an independently provisioned Ed25519 authority key; this
+module does not itself authenticate human identities or manage key custody.
 """
 from __future__ import annotations
 
+import base64
 from dataclasses import asdict, dataclass
 from enum import Enum
 from typing import Mapping
 
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+
 from .contracts import Verdict, content_hash
+
+
+def verify_authorization_event_signature(event: "AuthorizationEvent", trusted_public_keys: Mapping[str, bytes]) -> bool:
+    """Verify canonical event integrity and the independent host-authority signature."""
+    public_key = trusted_public_keys.get(event.authority_id)
+    if not isinstance(public_key, bytes) or len(public_key) != 32 or not event.signature_b64:
+        return False
+    payload = {
+        "sequence": event.sequence, "task_id": event.task_id,
+        "operation": event.operation, "input_hash": event.input_hash,
+        "manifest_hash": event.manifest_hash, "principal_id": event.principal_id,
+        "action": event.action, "scope": event.scope, "authorized": event.authorized,
+        "reason": event.reason, "previous_event_hash": event.previous_event_hash,
+        "authority_id": event.authority_id,
+    }
+    if content_hash(payload) != event.event_hash:
+        return False
+    try:
+        signature = base64.b64decode(event.signature_b64, validate=True)
+        Ed25519PublicKey.from_public_bytes(public_key).verify(signature, event.event_hash.encode("ascii"))
+        return True
+    except (ValueError, TypeError, InvalidSignature):
+        return False
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,7 +87,9 @@ class AuthorizationEvent:
     authorized: bool
     reason: str
     previous_event_hash: str | None
+    authority_id: str
     event_hash: str
+    signature_b64: str
 
 
 class AuthorizationDenied(PermissionError):
@@ -69,8 +99,18 @@ class AuthorizationDenied(PermissionError):
 class AuthorizationService:
     """Fail-closed authorization against an explicit, host-supplied grant registry."""
 
-    def __init__(self, grants: Mapping[str, AuthorizationGrant]):
+    def __init__(
+        self,
+        grants: Mapping[str, AuthorizationGrant],
+        *,
+        authority_id: str = "",
+        signing_key: Ed25519PrivateKey | None = None,
+    ):
         self._grants = dict(grants)
+        self._authority_id = authority_id
+        self._signing_key = signing_key
+        if signing_key is not None and not authority_id.strip():
+            raise ValueError("a signing authorization authority requires a non-empty authority_id")
         if any(key != grant.principal_id for key, grant in self._grants.items()):
             raise ValueError("grant registry keys must match principal IDs")
         self._events: list[AuthorizationEvent] = []
@@ -78,6 +118,19 @@ class AuthorizationService:
     @property
     def events(self) -> tuple[AuthorizationEvent, ...]:
         return tuple(self._events)
+
+    @property
+    def trusted_public_keys(self) -> Mapping[str, bytes]:
+        """Public verification keys for the configured authorization authority."""
+        if self._signing_key is None:
+            return {}
+        raw = self._signing_key.public_key().public_bytes(
+            serialization.Encoding.Raw, serialization.PublicFormat.Raw
+        )
+        return {self._authority_id: raw}
+
+    def verify_event(self, event: AuthorizationEvent) -> bool:
+        return verify_authorization_event_signature(event, self.trusted_public_keys)
 
     @property
     def grants(self) -> Mapping[str, AuthorizationGrant]:
@@ -123,8 +176,16 @@ class AuthorizationService:
             "previous_event_hash": (
                 self._events[-1].event_hash if self._events else None
             ),
+            "authority_id": self._authority_id,
         }
-        event = AuthorizationEvent(**payload, event_hash=content_hash(payload))
+        event_hash = content_hash(payload)
+        signature_b64 = (
+            base64.b64encode(self._signing_key.sign(event_hash.encode("ascii"))).decode("ascii")
+            if self._signing_key is not None else ""
+        )
+        event = AuthorizationEvent(
+            **payload, event_hash=event_hash, signature_b64=signature_b64
+        )
         self._events.append(event)
         return event
 

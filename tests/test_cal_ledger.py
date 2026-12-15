@@ -1,8 +1,11 @@
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 import pytest
 
 from cal import EvidenceLedger
+from cal.ledger import DuplicateLedgerEvent
 
 
 def test_append_persists_across_close_and_reopen(tmp_path):
@@ -28,6 +31,56 @@ def test_append_persists_across_close_and_reopen(tmp_path):
         ]
         assert reopened.verify().valid
 
+
+
+
+def test_append_once_identity_must_be_bound_to_payload(tmp_path):
+    with EvidenceLedger(tmp_path / "single-use-binding.sqlite") as ledger:
+        with pytest.raises(ValueError, match="unique_fields must exactly match"):
+            ledger.append_once(
+                event_type="cal.certificate.transfer.accepted",
+                aggregate_id="project-atomic",
+                payload={"source_certificate_hash": "a" * 64, "crt_decision_hash": "b" * 64},
+                unique_fields={
+                    "source_certificate_hash": "c" * 64,
+                    "crt_decision_hash": "b" * 64,
+                },
+            )
+        assert ledger.replay() == ()
+        assert ledger.verify().valid
+
+
+def test_append_once_is_atomic_across_concurrent_connections(tmp_path):
+    path = tmp_path / "single-use.sqlite"
+    with EvidenceLedger(path):
+        pass
+    barrier = Barrier(2)
+
+    def attempt():
+        with EvidenceLedger(path) as ledger:
+            barrier.wait()
+            try:
+                ledger.append_once(
+                    event_type="cal.certificate.transfer.accepted",
+                    aggregate_id="project-atomic",
+                    payload={"source_certificate_hash": "a" * 64, "crt_decision_hash": "b" * 64},
+                    unique_fields={
+                        "source_certificate_hash": "a" * 64,
+                        "crt_decision_hash": "b" * 64,
+                    },
+                )
+                return "accepted"
+            except DuplicateLedgerEvent:
+                return "duplicate"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(lambda _: attempt(), range(2)))
+
+    assert sorted(outcomes) == ["accepted", "duplicate"]
+    with EvidenceLedger(path) as ledger:
+        events = ledger.replay()
+        assert len(events) == 1
+        assert ledger.verify().valid
 
 def test_replay_can_filter_by_aggregate(tmp_path):
     with EvidenceLedger(tmp_path / "evidence.sqlite") as ledger:

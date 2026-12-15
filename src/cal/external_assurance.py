@@ -42,6 +42,8 @@ class ExternalAssuranceService:
         if not principal_id.strip():
             raise ValueError("host-configured principal_id is required")
         self.ledger = ledger
+        if not authorization.trusted_public_keys:
+            raise ValueError("external assurance requires a signed authorization authority")
         self.authorization = authorization
         self.principal_id = principal_id
         self.artifact_roots = tuple(Path(p).resolve() for p in artifact_roots)
@@ -63,11 +65,14 @@ class ExternalAssuranceService:
                 "manifest_hash": event.manifest_hash, "principal_id": event.principal_id,
                 "action": event.action, "scope": event.scope, "authorized": event.authorized,
                 "reason": event.reason, "previous_event_hash": event.previous_event_hash,
+                "authority_id": event.authority_id,
             }
             if event.sequence != index or event.previous_event_hash != previous:
                 raise RuntimeError("persisted CAL authorization chain is discontinuous")
             if content_hash(unsigned) != event.event_hash:
                 raise RuntimeError("persisted CAL authorization event hash is invalid")
+            if not self.authorization.verify_event(event):
+                raise RuntimeError("persisted CAL authorization signature is invalid")
             previous = event.event_hash
         self.authorization._events.extend(restored)
 
@@ -190,6 +195,8 @@ class ExternalAssuranceService:
             action="admit_execution",
             scope="execute",
         )
+        if not self.authorization.verify_event(auth):
+            return {"ok": False, "decision": "ABSTAIN", "error_code": "AUTHORIZATION_SIGNATURE_INVALID"}
         auth_event = self.ledger.append_authorization_event(auth)
         if not auth.authorized:
             integrity = self.ledger.verify()

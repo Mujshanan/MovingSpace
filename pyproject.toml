@@ -9,7 +9,7 @@ description = "Moving-space sensitivity research and the CAL verification/eviden
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "Mujshanan Shanan" }]
-dependencies = ["numpy>=1.26"]
+dependencies = ["numpy>=1.26", "cryptography>=42"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.6"]

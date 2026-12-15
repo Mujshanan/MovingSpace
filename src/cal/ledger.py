@@ -18,6 +18,11 @@ _GENESIS_HASH = "0" * 64
 _SCHEMA_VERSION = 1
 
 
+class DuplicateLedgerEvent(RuntimeError):
+    """Raised when an append-once event would consume an existing identity."""
+
+
+
 @dataclass(frozen=True, slots=True)
 class LedgerEvent:
     sequence: int
@@ -123,6 +128,79 @@ class EvidenceLedger:
 
         self._connection.execute("BEGIN IMMEDIATE")
         try:
+            state = self._connection.execute(
+                "SELECT last_sequence, last_hash FROM ledger_state WHERE singleton = 1"
+            ).fetchone()
+            if state is None:
+                raise RuntimeError("ledger state row is missing")
+            sequence = state["last_sequence"] + 1
+            previous_hash = state["last_hash"]
+            hash_payload = {
+                "schema_version": _SCHEMA_VERSION,
+                "sequence": sequence,
+                "event_type": event_type,
+                "aggregate_id": aggregate_id,
+                "payload": payload_copy,
+                "previous_hash": previous_hash,
+            }
+            event_hash = content_hash(hash_payload)
+            self._connection.execute(
+                """
+                INSERT INTO ledger_events
+                (sequence, event_type, aggregate_id, payload_json, previous_hash, event_hash)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (sequence, event_type, aggregate_id, payload_json, previous_hash, event_hash),
+            )
+            self._connection.execute(
+                "UPDATE ledger_state SET last_sequence = ?, last_hash = ? WHERE singleton = 1",
+                (sequence, event_hash),
+            )
+            self._connection.execute("COMMIT")
+        except Exception:
+            self._connection.execute("ROLLBACK")
+            raise
+        return LedgerEvent(
+            sequence, event_type, aggregate_id, payload_copy, previous_hash, event_hash
+        )
+
+
+    def append_once(
+        self,
+        *,
+        event_type: str,
+        aggregate_id: str,
+        payload: Mapping[str, Any],
+        unique_fields: Mapping[str, Any],
+    ) -> LedgerEvent:
+        """Atomically append only if no prior event has the selected payload identity.
+
+        The uniqueness scan and append share one BEGIN IMMEDIATE transaction, so
+        concurrent processes cannot both consume the same certificate/decision.
+        """
+        if not event_type.strip() or not aggregate_id.strip():
+            raise ValueError("event_type and aggregate_id must not be empty")
+        if not isinstance(payload, Mapping) or not isinstance(unique_fields, Mapping):
+            raise TypeError("payload and unique_fields must be mappings")
+        if not unique_fields:
+            raise ValueError("append_once requires at least one unique field")
+        payload_json = canonical_json(dict(payload))
+        payload_copy = json.loads(payload_json)
+        unique_copy = json.loads(canonical_json(dict(unique_fields)))
+        if any(payload_copy.get(key) != value for key, value in unique_copy.items()):
+            raise ValueError("unique_fields must exactly match fields in the appended payload")
+
+        self._connection.execute("BEGIN IMMEDIATE")
+        try:
+            rows = self._connection.execute(
+                "SELECT payload_json FROM ledger_events WHERE event_type = ? AND aggregate_id = ?",
+                (event_type, aggregate_id),
+            ).fetchall()
+            for row in rows:
+                existing = json.loads(row["payload_json"])
+                if all(existing.get(key) == value for key, value in unique_copy.items()):
+                    raise DuplicateLedgerEvent("event identity has already been consumed")
+
             state = self._connection.execute(
                 "SELECT last_sequence, last_hash FROM ledger_state WHERE singleton = 1"
             ).fetchone()
@@ -483,7 +561,10 @@ class EvidenceLedger:
         else:
             auth_event = authorization_events[0]
             auth = dict(auth_event.payload)
-            auth_unsigned = {key: value for key, value in auth.items() if key != "event_hash"}
+            auth_unsigned = {
+                key: value for key, value in auth.items()
+                if key not in {"event_hash", "signature_b64"}
+            }
             if content_hash(auth_unsigned) != authorization_hash:
                 errors.append("authorization event's own hash is invalid")
             if auth_event.sequence >= (start.sequence if start else 0):
