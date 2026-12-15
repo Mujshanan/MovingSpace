@@ -108,7 +108,13 @@ class ReusableCertificate:
             certificate_id, project_id, revision.state_hash, revision.requirements_hash,
             contract_hash, evidence_hash, verdict, remaining_slack_units,
         )
-        return cls(**payload, certificate_hash=content_hash(payload))
+        return cls(
+            certificate_id=certificate_id, project_id=project_id,
+            revision_hash=revision.state_hash, requirements_hash=revision.requirements_hash,
+            contract_hash=contract_hash, evidence_hash=evidence_hash, verdict=verdict,
+            remaining_slack_units=remaining_slack_units,
+            certificate_hash=content_hash(payload),
+        )
 
     def integrity_valid(self) -> bool:
         payload = self._payload(
@@ -191,7 +197,14 @@ class CRTDecision:
             target_revision_hash, policy_hash, authorization_event_hash,
             principal_id, debit_units, reason,
         )
-        return cls(**payload, decision_hash=content_hash(payload))
+        return cls(
+            decision_id=decision_id, action=action,
+            source_certificate_hash=source_certificate_hash,
+            source_revision_hash=source_revision_hash,
+            target_revision_hash=target_revision_hash, policy_hash=policy_hash,
+            authorization_event_hash=authorization_event_hash, principal_id=principal_id,
+            debit_units=debit_units, reason=reason, decision_hash=content_hash(payload),
+        )
 
     def integrity_valid(self) -> bool:
         payload = self._payload(
@@ -266,7 +279,15 @@ class CertificateTransferGuard:
             remaining,
         )
         transferred = ReusableCertificate(
-            **payload, certificate_hash=content_hash(payload),
+            certificate_id=payload["certificate_id"],
+            project_id=payload["project_id"],
+            revision_hash=payload["revision_hash"],
+            requirements_hash=payload["requirements_hash"],
+            contract_hash=payload["contract_hash"],
+            evidence_hash=payload["evidence_hash"],
+            verdict=Verdict.PASS,
+            remaining_slack_units=remaining,
+            certificate_hash=content_hash(payload),
         )
         return TransferOutcome(
             Verdict.PASS,
