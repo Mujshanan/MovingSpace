@@ -63,6 +63,29 @@ def authorization(task):
     )
 
 
+
+def test_ledger_engine_rejects_unsigned_authorization_before_adapter_dispatch(tmp_path):
+    from dataclasses import replace
+    import pytest
+
+    called = []
+    with EvidenceLedger(tmp_path / "unsigned.sqlite") as ledger:
+        engine = CALEngine(
+            RegistryExecutor({"solve": lambda _: called.append(True) or {"ok": True}}),
+            ledger, trusted_authority_public_keys=AUTHORITY_PUBLIC_KEYS,
+        )
+        task = TaskSpec("unsigned-task", "solve")
+        unsigned = replace(authorization(task), signature_b64="")
+        with pytest.raises(PermissionError, match="trusted authority signature"):
+            engine.run(
+                task, PassingVerifier(), version_manifest=manifest(),
+                authorization_event=unsigned,
+                artifact_attestation=artifact_attestation(tmp_path),
+            )
+        assert called == []
+        assert ledger.replay() == ()
+
+
 def test_engine_without_ledger_preserves_existing_behavior():
     engine = CALEngine(RegistryExecutor({"solve": lambda inputs: {"y": inputs["x"] + 1}}))
     record = engine.run(TaskSpec("t-1", "solve", {"x": 2}), PassingVerifier())
