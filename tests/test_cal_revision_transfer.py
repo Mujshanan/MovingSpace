@@ -42,7 +42,8 @@ def states():
 
 
 def make_context(source, target, tmp_path, *, issuer="design-engineer", reviewer="independent-reviewer",
-                 verdict=Verdict.PASS, slack=100, debit=25, action=CRTAction.TRANSFER,\n                 authority_id="cal-authz-01"):
+                 verdict=Verdict.PASS, slack=100, debit=25, action=CRTAction.TRANSFER,
+                 authority_id="cal-authz-01"):
     private_key = Ed25519PrivateKey.generate()
     authority_key = Ed25519PrivateKey.generate()
     public_key = private_key.public_key().public_bytes(
