@@ -26,4 +26,4 @@ jobs:
       # Keep the package gate focused on the maintained library and its tests.
       # Legacy research benchmark scripts are tracked separately for cleanup.
       - name: Lint package and tests
-        run: ruff check src/movingspace tests
+        run: ruff check src/movingspace src/cal tests
