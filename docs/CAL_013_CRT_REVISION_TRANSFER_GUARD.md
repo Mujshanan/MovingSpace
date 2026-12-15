@@ -31,8 +31,9 @@ A transferred certificate can return `PASS` only when all of the following hold:
 10. The debit is a positive integer number of policy-defined slack units and does not
     exceed the source certificate's remaining slack.
 11. The source certificate and CRT decision are single-use: the verified ledger is
-    checked before append, and any prior accepted transfer consuming either identity
-    causes ABSTAIN. This prevents replay and certificate double-spend.
+    checked before append, and an atomic SQLite `BEGIN IMMEDIATE` append-once operation
+    rejects any prior accepted transfer consuming either identity. This prevents
+    concurrent replay and certificate double-spend.
 12. The accepted transfer decision, both signatures, source/target identities, and before /
     debit / after slack values are appended to the evidence ledger. The ledger chain is
     verified and the appended event is read back before returning `PASS`.
