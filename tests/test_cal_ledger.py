@@ -33,6 +33,23 @@ def test_append_persists_across_close_and_reopen(tmp_path):
 
 
 
+
+def test_append_once_identity_must_be_bound_to_payload(tmp_path):
+    with EvidenceLedger(tmp_path / "single-use-binding.sqlite") as ledger:
+        with pytest.raises(ValueError, match="unique_fields must exactly match"):
+            ledger.append_once(
+                event_type="cal.certificate.transfer.accepted",
+                aggregate_id="project-atomic",
+                payload={"source_certificate_hash": "a" * 64, "crt_decision_hash": "b" * 64},
+                unique_fields={
+                    "source_certificate_hash": "c" * 64,
+                    "crt_decision_hash": "b" * 64,
+                },
+            )
+        assert ledger.replay() == ()
+        assert ledger.verify().valid
+
+
 def test_append_once_is_atomic_across_concurrent_connections(tmp_path):
     path = tmp_path / "single-use.sqlite"
     with EvidenceLedger(path):
