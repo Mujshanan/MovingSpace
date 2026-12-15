@@ -1,8 +1,8 @@
 """Version-bound authorization and human-override controls for CAL-003.
 
-This is an in-memory policy prototype. Principal identities and grants are trusted
-configuration supplied by the host; this module does not authenticate people or
-provide durable, signed, non-repudiable audit storage.
+Principal identities and grants remain host-trusted configuration. Authorization
+events can be signed by an independently provisioned Ed25519 authority key; this
+module does not itself authenticate human identities or manage key custody.
 """
 from __future__ import annotations
 
