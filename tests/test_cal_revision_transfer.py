@@ -44,6 +44,7 @@ def states():
 def make_context(source, target, tmp_path, *, issuer="design-engineer", reviewer="independent-reviewer",
                  verdict=Verdict.PASS, slack=100, debit=25, action=CRTAction.TRANSFER):
     private_key = Ed25519PrivateKey.generate()
+    authority_key = Ed25519PrivateKey.generate()
     public_key = private_key.public_key().public_bytes(
         serialization.Encoding.Raw, serialization.PublicFormat.Raw
     )
@@ -62,7 +63,12 @@ def make_context(source, target, tmp_path, *, issuer="design-engineer", reviewer
         operations=frozenset({"certificate_transfer"}),
         scopes=frozenset({"certificate:transfer"}),
     )
-    authorization = AuthorizationService({reviewer: grant}).authorize(
+    authority_public_key = authority_key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    authorization = AuthorizationService(
+        {reviewer: grant}, authority_id="cal-authz-01", signing_key=authority_key
+    ).authorize(
         task_id=target.revision_id, operation="certificate_transfer", input_hash=input_hash,
         manifest=manifest, principal_id=reviewer, action=CRTAction.TRANSFER.value,
         scope="certificate:transfer",
@@ -78,14 +84,18 @@ def make_context(source, target, tmp_path, *, issuer="design-engineer", reviewer
         signing_key=private_key,
     )
     ledger = EvidenceLedger(tmp_path / "evidence.sqlite")
-    return certificate, decision, authorization, {reviewer: public_key}, ledger, private_key
+    return (
+        certificate, decision, authorization, {reviewer: public_key}, ledger,
+        private_key, {"cal-authz-01": authority_public_key},
+    )
 
 
 def evaluate(source, target, context):
-    certificate, decision, authorization, keys, ledger, _ = context
+    certificate, decision, authorization, keys, ledger, _, authority_keys = context
     return CertificateTransferGuard.evaluate(
         source=source, target=target, certificate=certificate, decision=decision,
-        authorization_event=authorization, trusted_public_keys=keys, ledger=ledger,
+        authorization_event=authorization, trusted_public_keys=keys,
+        trusted_authority_public_keys=authority_keys, ledger=ledger,
     )
 
 
@@ -201,6 +211,56 @@ def test_authorization_event_tampering_abstains(tmp_path):
     outcome = evaluate(source, target, tuple(context))
     assert outcome.verdict is Verdict.ABSTAIN
     assert "authorization event" in outcome.reason
+
+
+
+def test_reviewer_cannot_forge_authorization_event_without_authority_signature(tmp_path):
+    source, target = states()
+    context = list(make_context(source, target, tmp_path))
+    certificate, decision, authorization = context[:3]
+    reviewer_key = context[5]
+
+    forged_payload = {
+        "sequence": authorization.sequence,
+        "task_id": authorization.task_id,
+        "operation": authorization.operation,
+        "input_hash": authorization.input_hash,
+        "manifest_hash": authorization.manifest_hash,
+        "principal_id": authorization.principal_id,
+        "action": authorization.action,
+        "scope": "certificate:*",
+        "authorized": True,
+        "reason": "forged broader grant",
+        "previous_event_hash": authorization.previous_event_hash,
+        "authority_id": authorization.authority_id,
+    }
+    forged_hash = content_hash(forged_payload)
+    forged_event = replace(
+        authorization,
+        scope="certificate:*",
+        reason="forged broader grant",
+        event_hash=forged_hash,
+    )
+    forged_decision = CRTDecision.record(
+        decision_id="CRT-FORGED-AUTH",
+        action=CRTAction.TRANSFER,
+        source_certificate_hash=certificate.certificate_hash,
+        source_revision_hash=source.state_hash,
+        target_revision_hash=target.state_hash,
+        policy_hash=decision.policy_hash,
+        authorization_event_hash=forged_event.event_hash,
+        principal_id=decision.principal_id,
+        debit_units=decision.debit_units,
+        reason="Reviewer signed a forged authorization event.",
+        signing_key=reviewer_key,
+    )
+    context[1] = forged_decision
+    context[2] = forged_event
+    outcome = evaluate(source, target, tuple(context))
+    assert outcome.verdict is Verdict.ABSTAIN
+    assert outcome.certificate is None
+    assert "authorization event is unsigned" in outcome.reason
+    assert context[4].replay() == ()
 
 
 def test_signature_from_wrong_private_key_abstains(tmp_path):
