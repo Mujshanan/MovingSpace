@@ -33,17 +33,12 @@ structure DecisionCertificate (State : Type) where
   diameter_le_of_upper_bound :
     ∀ n, (∀ x y, admissible x → admissible y → outcomeGap x y ≤ n) →
       diameter ≤ n
-  lower_le_diameter : lower ≤ diameter
+  /-- A constructive pair witnessing the certified lower bound. -/
+  lower_witness :
+    ∃ x y, admissible x ∧ admissible y ∧ lower ≤ outcomeGap x y
   /-- The certificate's proposed upper bound covers every admissible pair. -/
   upper_is_upper_bound :
     ∀ x y, admissible x → admissible y → outcomeGap x y ≤ upper
-  /--
-  Constructive FAIL obligation: whenever the certified lower bound exceeds
-  tolerance, provide two admissible states whose outcome gap exceeds it.
-  -/
-  fail_witness :
-    tolerance < lower →
-      ∃ x y, admissible x ∧ admissible y ∧ tolerance < outcomeGap x y
 
 /-- The AG decision rule, with PASS taking precedence over FAIL. -/
 def classify {State : Type} (c : DecisionCertificate State) : Verdict :=
@@ -84,7 +79,8 @@ theorem fail_sound {State : Type} (c : DecisionCertificate State)
     cases h
   · by_cases hl : c.tolerance < c.lower
     · rw [classify, if_neg hu, if_pos hl] at h
-      exact c.fail_witness hl
+      obtain ⟨x, y, hx, hy, hgap⟩ := c.lower_witness
+      exact ⟨x, y, hx, hy, Nat.lt_of_lt_of_le hl hgap⟩
     · rw [classify, if_neg hu, if_neg hl] at h
       cases h
 
