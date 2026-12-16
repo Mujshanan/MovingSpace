@@ -226,7 +226,7 @@ lake build MovingSpaceFormal
 lake env lean MovingSpaceFormal/AG/AxiomAudit.lean
 ```
 
-The finite `Bool` model is a logical contract test, not an engineering validation. The current development uses `Nat`; it does not yet formalize general real-valued or unbounded diameters, continuous state spaces, FEM/ROM enclosures, statistical ATTS guarantees, CAL certificate verification, or CTR preservation. Those remain separate proof obligations.
+The finite `Bool` model is a logical contract test, not an engineering validation. The current development uses `Nat`; it does not yet formalize general real-valued or unbounded diameters, continuous state spaces, FEM/ROM enclosures, statistical ATTS guarantees or CAL certificate verification. The current CTR theorem covers abstract fibre-inclusion and witness-preservation conditions; connecting those conditions to actual ASTT dependency graphs and CAL-signed certificate records remains open.
 
 Do not use `sorry`, project axioms standing in for engineering claims, or unverified imported theorem statements. Preserve the current passing build as a rollback point.
 
