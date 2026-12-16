@@ -1,6 +1,7 @@
 import MovingSpaceFormal.AG.Examples
 import MovingSpaceFormal.AG.Fibre
 import MovingSpaceFormal.AG.Reuse
+import MovingSpaceFormal.AG.Enclosure
 
 /-!
 Axiom audit for the first AG decision theorem layer.
@@ -31,3 +32,6 @@ appears in the Lean CI log.
 #print axioms MovingSpaceFormal.AG.inherited_bounds_sound
 #print axioms MovingSpaceFormal.AG.inherited_pass_sound
 #print axioms MovingSpaceFormal.AG.inherited_fail_sound
+
+#print axioms MovingSpaceFormal.AG.natOutcomeGap_le_of_bounded
+#print axioms MovingSpaceFormal.AG.diameter_le_of_uniform_outcome_bound
