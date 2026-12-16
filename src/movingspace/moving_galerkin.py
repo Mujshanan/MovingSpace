@@ -139,7 +139,7 @@ def solve_and_certify(
         gauge_status = "NOT_APPLICABLE"
     else:
         identity = np.eye(2)
-        transform = identity  # gauge evaluated at the reference parameter
+        transform = identity + problem.theta * generator
         transformed_v = v @ transform
         transformed_v_dot = vd @ transform + v @ generator
         transformed_problem = MovingGalerkinProblem(
