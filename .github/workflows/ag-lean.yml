@@ -1,0 +1,29 @@
+name: AG Lean verification
+
+on:
+  push:
+    branches:
+      - research/ag-top-down-proof-spec
+    paths:
+      - "formal/**"
+      - ".github/workflows/ag-lean.yml"
+  pull_request:
+    paths:
+      - "formal/**"
+      - ".github/workflows/ag-lean.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  lean-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build Lean formalization
+        uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: formal
+          use-mathlib-cache: false
