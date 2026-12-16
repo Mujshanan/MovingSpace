@@ -289,3 +289,61 @@ def test_truss_lift_and_trial_space_derivatives_are_both_necessary() -> None:
     _, fixed_space_proxy = _discrete_sensitivity(theta, include_space_motion=False)
     assert np.linalg.norm(correct - missing_lift) > 1.0e-3
     assert np.linalg.norm(correct - fixed_space_proxy) > 1.0e-7
+
+
+def test_exact_rational_certificate_bounds_frozen_binary_truss_problem() -> None:
+    from fractions import Fraction
+
+    from movingspace.validated_residual import (
+        _inverse,
+        _matrix,
+        _matvec,
+        _vector,
+        certify_sensitivity_residual,
+    )
+
+    theta = 0.23
+    data = _truss_data(theta)
+    a, a_dot, f, f_dot = data[6], data[7], data[8], data[9]
+    full_state, full_sensitivity = _discrete_sensitivity(theta)
+    free = data[2]
+    x_h = full_state[free]
+    x_h_dot = full_sensitivity[free]
+
+    certificate = certify_sensitivity_residual(
+        a, a_dot, f, f_dot, x_h, x_h_dot
+    )
+    exact_a = _matrix(a)
+    exact_a_dot = _matrix(a_dot)
+    exact_f = _vector(f)
+    exact_f_dot = _vector(f_dot)
+    exact_x_h = _vector(x_h)
+    exact_x_h_dot = _vector(x_h_dot)
+    exact_inverse = _inverse(exact_a)
+    exact_x = _matvec(exact_inverse, exact_f)
+    exact_x_dot = _matvec(
+        exact_inverse,
+        [
+            rhs - derivative
+            for rhs, derivative in zip(
+                exact_f_dot, _matvec(exact_a_dot, exact_x), strict=True
+            )
+        ],
+    )
+    exact_error_dot = [
+        approximate - exact
+        for approximate, exact in zip(
+            exact_x_h_dot, exact_x_dot, strict=True
+        )
+    ]
+    exact_error_energy_squared = sum(
+        (
+            exact_error_dot[i] * exact_a[i][j] * exact_error_dot[j]
+            for i in range(len(exact_error_dot))
+            for j in range(len(exact_error_dot))
+        ),
+        Fraction(),
+    )
+    assert exact_error_energy_squared >= 0
+    assert certificate["sensitivity_bound"] ** 2 >= exact_error_energy_squared
+    assert certificate["operator_factor_upper"] > 0
