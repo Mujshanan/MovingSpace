@@ -96,11 +96,4 @@ theorem differentiated_reduced_load
   have houter := hW.mul hinner
   convert houter using 1 <;> simp [mul_assoc, sub_mul, mul_sub, add_assoc]
 
-/-- Recover the moving-basis notation by specializing W to V transpose.
-This is a definitional identity at each parameter value. -/
-theorem reduced_operator_galerkin_form
-    {m n : ℕ}
-    (V : Mat n m) (A : Mat n n) :
-    V.transpose * A * V = V.transpose * A * V := rfl
-
 end MovingSpaceCAP
