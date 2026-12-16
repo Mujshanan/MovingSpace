@@ -317,7 +317,6 @@ def test_exact_rational_certificate_bounds_frozen_binary_truss_problem() -> None
     exact_a_dot = _matrix(a_dot)
     exact_f = _vector(f)
     exact_f_dot = _vector(f_dot)
-    exact_x_h = _vector(x_h)
     exact_x_h_dot = _vector(x_h_dot)
     exact_inverse = _inverse(exact_a)
     exact_x = _matvec(exact_inverse, exact_f)
