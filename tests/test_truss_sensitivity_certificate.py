@@ -262,9 +262,15 @@ def test_truss_moving_galerkin_sensitivity_matches_full_displacement_difference(
 
 
 def test_truss_residual_estimator_bounds_primal_and_sensitivity_errors() -> None:
-    (primal_bound, sensitivity_bound, primal_error, sensitivity_error, operator_bound, residual_bound, basis_speed) = (
-        _certificate_components(0.23)
-    )
+    (
+        primal_bound,
+        sensitivity_bound,
+        primal_error,
+        sensitivity_error,
+        operator_bound,
+        residual_bound,
+        basis_speed,
+    ) = _certificate_components(0.23)
     assert primal_error > 0.0
     assert sensitivity_error > 0.0
     assert operator_bound > 0.0
