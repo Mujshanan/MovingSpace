@@ -319,11 +319,13 @@ This example checks the signs and the separation of tangential and normal contri
 
 ## 9. Relation to evolving finite-element theory and novelty status
 
-Elliott and Ranner (2021) develop a broad abstract theory of continuous-in-time evolving finite-element spaces on evolving bulk and surface domains. Their framework uses time-dependent spaces, material derivatives, transport formulae, and abstract finite-element approximation results. This is established prior art for evolving FE spaces and transport of discrete functions. The present note does not claim to introduce evolving finite elements, ALE methods, or material derivatives.
+Elliott and Ranner (2021) provide direct prior art for differentiating projections on evolving finite-element spaces. In particular, their Lemma 3.9, equation (3.28), derives an equation for the material derivative of a time-dependent Ritz projection by differentiating the Ritz relation and applying continuous and discrete transport formulae. Their framework is broader than this note: it covers evolving Hilbert spaces, transport maps, non-orthogonal coercive-form Ritz projections, lifts, evolving bulk/surface finite elements, and PDE error analysis.
 
-The narrower candidate contribution here is the use of an ambient orthogonal-projector path to express the normal motion of a Galerkin subspace and to insert that motion explicitly into a differentiated error-orthogonality identity. Whether this projector formulation and the resulting sensitivity decomposition are new, stronger, or merely an equivalent repackaging of known transport identities remains open. A full equation-level comparison with Elliott–Ranner and other evolving-space sensitivity analyses is required before any novelty claim.
+The present projector path is a common-ambient-space representation. The operator \(N=(I-P)\dot P P\) isolates the normal component of subspace motion and is invariant under time-dependent invertible basis changes. The differentiated identity (5.1) is a concise orthogonal-projection specialization of the broader moving-projection/transport phenomenon. It is not presently established that this formulation is mathematically new or stronger than existing evolving-space results.
 
-**Current assessment:** mathematically plausible and internally derived under explicit assumptions; publication novelty not established; formal verification and numerical validation pending.
+**Revised novelty decision: no standalone novelty claim for Theorem 6.1.** Retain it as a supporting projector identity and a possible diagnostic building block. A publication-level contribution must add something substantive beyond this specialization—for example, a computable rigorously bounded sensitivity-error estimator for geometry-parametrized structural mechanics with moving trial spaces and nonzero support/lifting derivatives.
+
+The equation-level comparison is documented separately in research/prior-art/Projector_Moving_Space_vs_Elliott_Ranner_2021.md. The branch also contains existing moving-subspace and moving-Galerkin test oracles; their source has been inspected, but this note does not claim that the test suite has been executed.
 
 ## 10. Required next verification steps
 
