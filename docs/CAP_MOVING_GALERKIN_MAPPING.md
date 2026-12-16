@@ -43,8 +43,7 @@ yet a complete formalization of the original theorem statement:
    invertibility at t0.
 3. Prove differentiability of the local solution q(t)=K(t)⁻¹r(t), rather than
    assuming hq in the differentiated-system identity.
-4. Derive `udot = gdot + Vdot*q + V*qdot` as a separate product-rule lemma.
-5. Compile with the pinned Lean/Mathlib toolchain and inspect the axiom report.
+4. Compile with the pinned Lean/Mathlib toolchain and inspect the axiom report. The reconstructed-state derivative is now stated separately in `differentiated_reconstructed_state`.
 
 Until these are complete and CI passes, do not label the work CAP-verified.
 
