@@ -378,4 +378,58 @@ theorem differentiated_reduced_coordinates
     reducedOperatorEntry, reducedLoadEntry] using hsys
 
 
+
+
+/--
+Galerkin specialization of the assembled reduced-coordinate identity:
+the test basis is the transpose of the trial basis, W(t) = V(t)ᵀ.
+This closes the transpose-to-rectangular interface without assuming a
+separately supplied derivative for W.
+-/
+theorem differentiated_galerkin_reduced_coordinates
+    {m n : ℕ}
+    (V Vdot : ℝ → Matrix (Fin n) (Fin m) ℝ)
+    (A Adot : ℝ → Matrix (Fin n) (Fin n) ℝ)
+    (f fdot g gdot : ℝ → Fin n → ℝ)
+    (q qdot : ℝ → Fin m → ℝ)
+    (t₀ : ℝ) (i : Fin m)
+    (hV : ∀ a b, HasDerivAt (fun t => V t a b) (Vdot t₀ a b) t₀)
+    (hA : ∀ a b, HasDerivAt (fun t => A t a b) (Adot t₀ a b) t₀)
+    (hf : ∀ a, HasDerivAt (fun t => f t a) (fdot t₀ a) t₀)
+    (hg : ∀ a, HasDerivAt (fun t => g t a) (gdot t₀ a) t₀)
+    (hq : ∀ a, HasDerivAt (fun t => q t a) (qdot t₀ a) t₀)
+    (heq : ∀ t a,
+      matrixAction
+        (reducedOperatorMatrix (V t).transpose (A t) (V t)) (q t) a =
+      reducedLoadVector (V t).transpose (A t) (f t) (g t) a) :
+    (∑ l : Fin m,
+      ((∑ j : Fin n,
+          ((Vdot t₀).transpose i j *
+            (∑ k : Fin n, A t₀ j k * V t₀ k l) +
+           (V t₀).transpose i j *
+            (∑ k : Fin n,
+              (Adot t₀ j k * V t₀ k l + A t₀ j k * Vdot t₀ k l)))) *
+          q t₀ l +
+       reducedOperatorEntry (V t₀).transpose (A t₀) (V t₀) i l *
+          qdot t₀ l)) =
+      ∑ j : Fin n,
+        ((Vdot t₀).transpose i j *
+          (f t₀ j - ∑ k : Fin n, A t₀ j k * g t₀ k) +
+         (V t₀).transpose i j *
+          (fdot t₀ j -
+            ∑ k : Fin n,
+              (Adot t₀ j k * g t₀ k + A t₀ j k * gdot t₀ k))) := by
+  let W : ℝ → Matrix (Fin m) (Fin n) ℝ := fun t => (V t).transpose
+  let Wdot : ℝ → Matrix (Fin m) (Fin n) ℝ :=
+    fun _ => (Vdot t₀).transpose
+  have hW : ∀ a b,
+      HasDerivAt (fun t => W t a b) (Wdot t₀ a b) t₀ := by
+    intro a b
+    simpa [W, Wdot] using
+      (differentiated_transpose_entry V Vdot t₀ a b (hV b a))
+  have hgalerkin := differentiated_reduced_coordinates
+    W Wdot A Adot V Vdot f fdot g gdot q qdot t₀ i
+    hW hA hV hf hg hq (by simpa [W] using heq)
+  simpa [W, Wdot] using hgalerkin
+
 end MovingSpaceCAP
