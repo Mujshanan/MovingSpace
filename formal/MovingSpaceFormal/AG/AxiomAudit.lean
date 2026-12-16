@@ -1,4 +1,4 @@
-import MovingSpaceFormal.AG.Decision
+import MovingSpaceFormal.AG.Examples
 
 /-!
 Axiom audit for the first AG decision theorem layer.
@@ -12,3 +12,8 @@ appears in the Lean CI log.
 #print axioms MovingSpaceFormal.AG.fail_sound
 #print axioms MovingSpaceFormal.AG.abstain_not_certified
 #print axioms MovingSpaceFormal.AG.classify_complete
+
+#print axioms MovingSpaceFormal.AG.Examples.pass_example
+#print axioms MovingSpaceFormal.AG.Examples.fail_example
+#print axioms MovingSpaceFormal.AG.Examples.abstain_example
+#print axioms MovingSpaceFormal.AG.Examples.fail_example_witness
