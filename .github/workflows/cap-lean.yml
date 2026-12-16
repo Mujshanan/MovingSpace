@@ -1,0 +1,31 @@
+name: CAP Lean proof
+
+on:
+  push:
+    branches: ["cap/**"]
+  pull_request:
+    branches: [main]
+    paths:
+      - "lean-toolchain"
+      - "lakefile.lean"
+      - "lake-manifest.json"
+      - "MovingSpaceCAP/**"
+      - ".github/workflows/cap-lean.yml"
+
+jobs:
+  lean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Lean and Mathlib cache
+        uses: leanprover/lean-action@v1
+        with:
+          use-mathlib-cache: true
+      - name: Build formalization
+        run: lake build
+      - name: Reject proof holes
+        run: |
+          if grep -R -n -E '\\b(sorry|admit)\\b' MovingSpaceCAP; then
+            echo "Unfinished proof term detected."
+            exit 1
+          fi
