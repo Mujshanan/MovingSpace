@@ -35,3 +35,6 @@ appears in the Lean CI log.
 
 #print axioms MovingSpaceFormal.AG.natOutcomeGap_le_of_bounded
 #print axioms MovingSpaceFormal.AG.diameter_le_of_uniform_outcome_bound
+
+#print axioms MovingSpaceFormal.AG.natOutcomeGap_le_interval_width
+#print axioms MovingSpaceFormal.AG.diameter_le_of_uniform_outcome_interval
