@@ -71,7 +71,7 @@ Then:
 
 - CAL PASS implies D_E ≤ ε.
 - CAL FAIL implies there exist two physically admissible, evidence-compatible states whose outcomes differ by more than ε.
-- CAL ABSTAIN asserts neither that D_E ≤ ε nor that D_E > ε.
+- CAL ABSTAIN means the available certified bounds establish neither D_E ≤ ε nor D_E > ε. It does not assert that the underlying proposition is false, undecidable, or mathematically between the thresholds.
 
 **Proof.**
 
