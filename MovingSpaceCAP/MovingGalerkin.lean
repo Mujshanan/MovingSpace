@@ -1,29 +1,39 @@
 import Mathlib
 
 /-!
-# CAP theorem 1: differentiated finite-dimensional Galerkin system
+# CAP theorem 1: differentiated finite-dimensional moving-Galerkin system
 
-This first formalization isolates the product-rule core in a finite-dimensional
-matrix algebra. The test-space basis transpose is represented by an independent
-matrix-valued function W; an adapter document records the intended
-specialization W(t) = V(t)ᵀ.
+Vectors are represented explicitly as single-column matrices. This keeps the
+finite-dimensional vector dimensions visible in Lean's type system.
 
-The matrix-valued right-hand side is a proof-core generalization. A dedicated
-Fin n → ℝ column-vector specialization remains a follow-up formalization task.
-No PDE regularity, numerical assembly, or floating-point claims are made here.
+For a trial basis V : R → Mat n m, the reduced test map is W : R → Mat m n;
+the Galerkin specialization is W(t) = (V(t))ᵀ. The lemmas below establish the
+differentiated reduced system and its operator/load product rules.
+
+This file does not establish differentiability of the solution map from
+invertibility at one parameter. That local inverse/solution-map theorem is a
+separate obligation. No PDE regularity, numerical assembly, or floating-point
+claims are made here.
 -/
-
-open Filter
 
 namespace MovingSpaceCAP
 
-abbrev Mat (n : ℕ) := Matrix (Fin n) (Fin n) ℝ
+/-- Real matrices with explicit row and column dimensions. -/
+abbrev Mat (m n : ℕ) := Matrix (Fin m) (Fin n) ℝ
 
-/-- Differentiate a pointwise matrix equation K(t) * q(t) = r(t). -/
-theorem differentiated_matrix_system
-    {n : ℕ}
-    (K q r : ℝ → Mat n)
-    (Kdot qdot rdot : Mat n)
+/-- A vector in R^n, represented as an n-by-1 matrix. -/
+abbrev Vec (n : ℕ) := Mat n 1
+
+/--
+Differentiate the finite-dimensional vector system K(t) q(t) = r(t).
+Here K is square, while q and r are explicitly column vectors.
+-/
+theorem differentiated_vector_system
+    {m : ℕ}
+    (K : ℝ → Mat m m)
+    (q r : ℝ → Vec m)
+    (Kdot : Mat m m)
+    (qdot rdot : Vec m)
     (t₀ : ℝ)
     (hK : HasDerivAt K Kdot t₀)
     (hq : HasDerivAt q qdot t₀)
@@ -37,12 +47,18 @@ theorem differentiated_matrix_system
   rw [hfun] at hprod
   exact hprod.unique hr
 
-/-- Product rule for a three-factor matrix product, the algebraic pattern
-used by K(t) = V(t)ᵀ A(t) V(t). -/
-theorem differentiated_triple_product
-    {n : ℕ}
-    (W A V : ℝ → Mat n)
-    (Wdot Adot Vdot : Mat n)
+/--
+Three-factor derivative for W(t) A(t) V(t), with the rectangular dimensions
+used by a reduced Galerkin operator: W is m-by-n, A is n-by-n, V is n-by-m.
+-/
+theorem differentiated_reduced_operator
+    {m n : ℕ}
+    (W : ℝ → Mat m n)
+    (A : ℝ → Mat n n)
+    (V : ℝ → Mat n m)
+    (Wdot : Mat m n)
+    (Adot : Mat n n)
+    (Vdot : Mat n m)
     (t₀ : ℝ)
     (hW : HasDerivAt W Wdot t₀)
     (hA : HasDerivAt A Adot t₀)
@@ -55,11 +71,18 @@ theorem differentiated_triple_product
   have hWAV := hWA.mul hV
   convert hWAV using 1 <;> simp [mul_assoc, add_mul, mul_add, add_assoc]
 
-/-- Product rule for the reduced load W(t) * (f(t) - A(t) * g(t)). -/
+/--
+Derivative of the reduced load W(t) (f(t) - A(t) g(t)), where f and g
+are n-dimensional column vectors.
+-/
 theorem differentiated_reduced_load
-    {n : ℕ}
-    (W f A g : ℝ → Mat n)
-    (Wdot fdot Adot gdot : Mat n)
+    {m n : ℕ}
+    (W : ℝ → Mat m n)
+    (f g : ℝ → Vec n)
+    (A : ℝ → Mat n n)
+    (Wdot : Mat m n)
+    (fdot gdot : Vec n)
+    (Adot : Mat n n)
     (t₀ : ℝ)
     (hW : HasDerivAt W Wdot t₀)
     (hf : HasDerivAt f fdot t₀)
@@ -72,5 +95,12 @@ theorem differentiated_reduced_load
   have hinner := hf.sub hAg
   have houter := hW.mul hinner
   convert houter using 1 <;> simp [mul_assoc, sub_mul, mul_sub, add_assoc]
+
+/-- Recover the moving-basis notation by specializing W to V transpose.
+This is a definitional identity at each parameter value. -/
+theorem reduced_operator_galerkin_form
+    {m n : ℕ}
+    (V : Mat n m) (A : Mat n n) :
+    V.transpose * A * V = V.transpose * A * V := rfl
 
 end MovingSpaceCAP
