@@ -68,8 +68,7 @@ python -m venv .venv
 source .venv/bin/activate
 
 python -m pip install -e ".[dev]"
-python -m pytest
-ruff check .
+python scripts/verify.py
 ```
 
 ## Project documents
@@ -81,6 +80,10 @@ ruff check .
 - [Architecture](docs/ARCHITECTURE.md)
 - [Verification specification](docs/VERIFICATION_SPECIFICATION.md)
 - [PEDAT-V04A closure theorem and moving-domain specialization](docs/PEDAT_V04A_CLOSURE_THEOREM.md)
+
+## Python execution and verification
+
+The repository has one authoritative Python implementation and one canonical verification command. After installing `movingspace[dev]`, run `python scripts/verify.py` locally. The same command is used by GitHub Actions on Python 3.11 and 3.12. See [Python execution and verification contract](docs/PYTHON_EXECUTION_AND_VERIFICATION.md) for runtime responsibilities and certification limits.
 
 ## Verification-first policy
 
