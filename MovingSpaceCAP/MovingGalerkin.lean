@@ -372,10 +372,9 @@ theorem differentiated_reduced_coordinates
       differentiated_reduced_load_entry W Wdot A Adot f fdot g gdot t₀ i
         hW hA hf hg
   have hsys := differentiated_vector_system_component
-    K Kdot q qdot r rdot t₀ i hK hq hr
-  · simpa [K, Kdot, r, rdot, reducedOperatorMatrix, reducedLoadVector,
-      reducedOperatorEntry, reducedLoadEntry] using hsys
-  · exact heq
+    K Kdot q qdot r rdot t₀ i hK hq hr heq
+  simpa [K, Kdot, r, rdot, reducedOperatorMatrix, reducedLoadVector,
+    reducedOperatorEntry, reducedLoadEntry] using hsys
 
 
 end MovingSpaceCAP
