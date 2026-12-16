@@ -10,11 +10,10 @@ inductive Verdict where
 /--
 A bounded, natural-number model of an AG decision certificate.
 
-This first module deliberately uses Nat so that the decision logic can be
-formalized using Lean core, without introducing Mathlib or analytic machinery.
-The field `diameter` represents the true decision-outcome diameter for the
-declared fibre. Establishing that representation is a later fibre/enclosure
-proof obligation.
+This first module deliberately uses Nat so the decision logic can be
+formalized using Lean core, without Mathlib or analytic machinery.
+The field `diameter` represents the true outcome diameter for the declared
+fibre. Establishing that representation is a later fibre/enclosure obligation.
 -/
 structure DecisionCertificate (State : Type) where
   diameter : Nat
@@ -28,7 +27,7 @@ structure DecisionCertificate (State : Type) where
   diameter_le_upper : diameter ≤ upper
   /--
   Constructive FAIL obligation: whenever the certified lower bound exceeds
-  the tolerance, provide two admissible states whose outcome gap exceeds it.
+  tolerance, provide two admissible states whose outcome gap exceeds it.
   -/
   fail_witness :
     tolerance < lower →
@@ -44,49 +43,46 @@ def classify {State : Type} (c : DecisionCertificate State) : Verdict :=
     Verdict.abstain
 
 /--
-AG decision soundness, PASS case:
-a certified upper bound below tolerance implies the true diameter is below
-or equal to tolerance.
+PASS soundness: a certified upper bound below tolerance implies that the
+true outcome diameter is below or equal to tolerance.
 -/
 theorem pass_sound {State : Type} (c : DecisionCertificate State)
     (h : classify c = Verdict.pass) :
     c.diameter ≤ c.tolerance := by
-  unfold classify at h
-  split_ifs at h with hu hl
+  by_cases hu : c.upper ≤ c.tolerance
   · exact Nat.le_trans c.diameter_le_upper hu
-  · cases h
-  · cases h
+  · by_cases hl : c.tolerance < c.lower
+    · simp [classify, hu, hl] at h
+    · simp [classify, hu, hl] at h
 
 /--
-AG decision soundness, FAIL case:
-a certified lower bound above tolerance yields two admissible states whose
-outcome gap exceeds tolerance.
+FAIL soundness: a certified lower bound above tolerance yields two admissible
+states whose outcome gap exceeds tolerance.
 -/
 theorem fail_sound {State : Type} (c : DecisionCertificate State)
     (h : classify c = Verdict.fail) :
     ∃ x y, c.admissible x ∧ c.admissible y ∧
       c.tolerance < c.outcomeGap x y := by
-  unfold classify at h
-  split_ifs at h with hu hl
-  · cases h
-  · exact c.fail_witness hl
-  · cases h
+  by_cases hu : c.upper ≤ c.tolerance
+  · simp [classify, hu] at h
+  · by_cases hl : c.tolerance < c.lower
+    · exact c.fail_witness hl
+    · simp [classify, hu, hl] at h
 
 /--
-AG abstention semantics:
-ABSTAIN means the available certificate establishes neither the PASS
-inequality nor the FAIL lower-bound inequality. It does not assert that the
-underlying mathematical proposition is itself undecidable or false.
+ABSTAIN semantics: the available certificate establishes neither the PASS
+upper-bound inequality nor the FAIL lower-bound inequality. This does not
+assert that the underlying mathematical proposition is undecidable.
 -/
 theorem abstain_not_certified {State : Type}
     (c : DecisionCertificate State)
     (h : classify c = Verdict.abstain) :
     ¬ c.upper ≤ c.tolerance ∧ ¬ c.tolerance < c.lower := by
-  unfold classify at h
-  split_ifs at h with hu hl
-  · cases h
-  · cases h
-  · exact ⟨hu, hl⟩
+  by_cases hu : c.upper ≤ c.tolerance
+  · simp [classify, hu] at h
+  · by_cases hl : c.tolerance < c.lower
+    · simp [classify, hu, hl] at h
+    · exact ⟨hu, hl⟩
 
 /-- The decision rule always returns exactly one of the three verdicts. -/
 theorem classify_complete {State : Type}
@@ -94,7 +90,15 @@ theorem classify_complete {State : Type}
     classify c = Verdict.pass ∨
     classify c = Verdict.fail ∨
     classify c = Verdict.abstain := by
-  unfold classify
-  split_ifs <;> simp
+  by_cases hu : c.upper ≤ c.tolerance
+  · left
+    simp [classify, hu]
+  · by_cases hl : c.tolerance < c.lower
+    · right
+      left
+      simp [classify, hu, hl]
+    · right
+      right
+      simp [classify, hu, hl]
 
 end MovingSpaceFormal.AG
