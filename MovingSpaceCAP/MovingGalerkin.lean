@@ -295,4 +295,87 @@ theorem differentiated_reconstructed_state_entry
   have htotal := hg.add hsum
   simpa using htotal
 
+/-- The rectangular reduced matrix assembled entry by entry from W A V. -/
+def reducedOperatorMatrix {m n : ℕ}
+    (W : Matrix (Fin m) (Fin n) ℝ)
+    (A : Matrix (Fin n) (Fin n) ℝ)
+    (V : Matrix (Fin n) (Fin m) ℝ) : Matrix (Fin m) (Fin m) ℝ :=
+  fun i l => reducedOperatorEntry W A V i l
+
+/-- The rectangular reduced right-hand side assembled entry by entry. -/
+def reducedLoadVector {m n : ℕ}
+    (W : Matrix (Fin m) (Fin n) ℝ)
+    (A : Matrix (Fin n) (Fin n) ℝ)
+    (f g : Fin n → ℝ) : Fin m → ℝ :=
+  fun i => reducedLoadEntry W A f g i
+
+/--
+Assembled reduced-coordinate sensitivity identity for a rectangular
+moving-Galerkin system. The differentiability of q is an explicit hypothesis;
+deriving it from invertibility of the reduced matrix is a subsequent theorem.
+-/
+theorem differentiated_reduced_coordinates
+    {m n : ℕ}
+    (W Wdot : ℝ → Matrix (Fin m) (Fin n) ℝ)
+    (A Adot : ℝ → Matrix (Fin n) (Fin n) ℝ)
+    (V Vdot : ℝ → Matrix (Fin n) (Fin m) ℝ)
+    (f fdot g gdot : ℝ → Fin n → ℝ)
+    (q qdot : ℝ → Fin m → ℝ)
+    (t₀ : ℝ) (i : Fin m)
+    (hW : ∀ a b, HasDerivAt (fun t => W t a b) (Wdot t₀ a b) t₀)
+    (hA : ∀ a b, HasDerivAt (fun t => A t a b) (Adot t₀ a b) t₀)
+    (hV : ∀ a b, HasDerivAt (fun t => V t a b) (Vdot t₀ a b) t₀)
+    (hf : ∀ a, HasDerivAt (fun t => f t a) (fdot t₀ a) t₀)
+    (hg : ∀ a, HasDerivAt (fun t => g t a) (gdot t₀ a) t₀)
+    (hq : ∀ a, HasDerivAt (fun t => q t a) (qdot t₀ a) t₀)
+    (heq : ∀ t a,
+      matrixAction
+        (reducedOperatorMatrix (W t) (A t) (V t)) (q t) a =
+      reducedLoadVector (W t) (A t) (f t) (g t) a) :
+    (∑ l : Fin m,
+      ((∑ j : Fin n,
+          (Wdot t₀ i j * (∑ k : Fin n, A t₀ j k * V t₀ k l) +
+           W t₀ i j * (∑ k : Fin n,
+             (Adot t₀ j k * V t₀ k l + A t₀ j k * Vdot t₀ k l)))) *
+          q t₀ l +
+       reducedOperatorEntry (W t₀) (A t₀) (V t₀) i l * qdot t₀ l)) =
+      ∑ j : Fin n,
+        (Wdot t₀ i j * (f t₀ j - ∑ k : Fin n, A t₀ j k * g t₀ k) +
+         W t₀ i j * (fdot t₀ j -
+           ∑ k : Fin n,
+             (Adot t₀ j k * g t₀ k + A t₀ j k * gdot t₀ k))) := by
+  let K : ℝ → Matrix (Fin m) (Fin m) ℝ :=
+    fun t => reducedOperatorMatrix (W t) (A t) (V t)
+  let Kdot : ℝ → Matrix (Fin m) (Fin m) ℝ :=
+    fun _ a l =>
+      ∑ j : Fin n,
+        (Wdot t₀ a j * (∑ k : Fin n, A t₀ j k * V t₀ k l) +
+         W t₀ a j * (∑ k : Fin n,
+           (Adot t₀ j k * V t₀ k l + A t₀ j k * Vdot t₀ k l)))
+  let r : ℝ → Fin m → ℝ :=
+    fun t => reducedLoadVector (W t) (A t) (f t) (g t)
+  let rdot : ℝ → Fin m → ℝ :=
+    fun _ a =>
+      ∑ j : Fin n,
+        (Wdot t₀ a j * (f t₀ j - ∑ k : Fin n, A t₀ j k * g t₀ k) +
+         W t₀ a j * (fdot t₀ j -
+           ∑ k : Fin n,
+             (Adot t₀ j k * g t₀ k + A t₀ j k * gdot t₀ k)))
+  have hK : ∀ a b,
+      HasDerivAt (fun t => K t a b) (Kdot t₀ a b) t₀ := by
+    intro a b
+    simpa [K, Kdot, reducedOperatorMatrix] using
+      differentiated_reduced_operator_entry W Wdot A Adot V Vdot t₀ a b
+        hW hA hV
+  have hr : HasDerivAt (fun t => r t i) (rdot t₀ i) t₀ := by
+    simpa [r, rdot, reducedLoadVector] using
+      differentiated_reduced_load_entry W Wdot A Adot f fdot g gdot t₀ i
+        hW hA hf hg
+  have hsys := differentiated_vector_system_component
+    K Kdot q qdot r rdot t₀ i hK hq hr
+  · simpa [K, Kdot, r, rdot, reducedOperatorMatrix, reducedLoadVector,
+      reducedOperatorEntry, reducedLoadEntry] using hsys
+  · exact heq
+
+
 end MovingSpaceCAP
