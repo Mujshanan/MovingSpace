@@ -85,4 +85,59 @@ theorem differentiated_reconstructed_state
   have hsum := hg.add hVq
   convert hsum using 1 <;> simp [add_assoc]
 
+/-- Matrix action on a vector, expanded as a finite coordinate sum. -/
+def matrixAction {n : ℕ}
+    (K : Matrix (Fin n) (Fin n) ℝ)
+    (q : Fin n → ℝ) (i : Fin n) : ℝ :=
+  ∑ j : Fin n, K i j * q j
+
+/--
+Componentwise derivative of a matrix-vector action. Derivatives are assumed
+entrywise, so this lemma does not rely on a rectangular matrix multiplication
+instance or a normed-algebra product rule.
+-/
+theorem differentiated_matrix_action_component
+    {n : ℕ}
+    (K Kdot : ℝ → Matrix (Fin n) (Fin n) ℝ)
+    (q qdot : ℝ → Fin n → ℝ)
+    (t₀ : ℝ) (i : Fin n)
+    (hK : ∀ a b, HasDerivAt (fun t => K t a b) (Kdot t₀ a b) t₀)
+    (hq : ∀ b, HasDerivAt (fun t => q t b) (qdot t₀ b) t₀) :
+    HasDerivAt (fun t => matrixAction (K t) (q t) i)
+      (∑ j : Fin n,
+        (Kdot t₀ i j * q t₀ j + K t₀ i j * qdot t₀ j)) t₀ := by
+  have hterms :
+      ∀ j ∈ Finset.univ,
+        HasDerivAt (fun t => K t i j * q t j)
+          (Kdot t₀ i j * q t₀ j + K t₀ i j * qdot t₀ j) t₀ := by
+    intro j hj
+    exact (hK i j).mul (hq j)
+  have hsum := HasDerivAt.fun_sum hterms
+  simpa [matrixAction] using hsum
+
+/--
+Differentiate K(t) q(t) = r(t) component by component. This is the
+producer-shaped finite-dimensional vector identity, expressed through the
+finite-sum definition of matrix action.
+-/
+theorem differentiated_vector_system_component
+    {n : ℕ}
+    (K Kdot : ℝ → Matrix (Fin n) (Fin n) ℝ)
+    (q qdot r rdot : ℝ → Fin n → ℝ)
+    (t₀ : ℝ) (i : Fin n)
+    (hK : ∀ a b, HasDerivAt (fun t => K t a b) (Kdot t₀ a b) t₀)
+    (hq : ∀ b, HasDerivAt (fun t => q t b) (qdot t₀ b) t₀)
+    (hr : HasDerivAt (fun t => r t i) (rdot t₀ i) t₀)
+    (heq : ∀ t a, matrixAction (K t) (q t) a = r t a) :
+    (∑ j : Fin n,
+      (Kdot t₀ i j * q t₀ j + K t₀ i j * qdot t₀ j)) =
+        rdot t₀ i := by
+  have hsys := differentiated_matrix_action_component K Kdot q qdot t₀ i hK hq
+  have hfun :
+      (fun t => matrixAction (K t) (q t) i) = (fun t => r t i) :=
+    funext fun t => heq t i
+  rw [hfun] at hsys
+  exact hsys.unique hr
+
+
 end MovingSpaceCAP
