@@ -205,22 +205,29 @@ A minimum certificate record binds:
 
 Canonical hashes and signatures bind the record to exact artifacts. They do not replace semantic validation.
 
-## 8. Lean formalization plan
+## 8. Lean formalization plan and current status
 
-The first Lean target is the abstract decision logic, not the full engineering state model.
+The initial Lean implementation is in `formal/MovingSpaceFormal/AG/` and uses Lean 4.19 without Mathlib.
 
-1. AG/Decision.lean: verdict type, bound certificate structure and theorem that each verdict satisfies its logical consequence.
-2. AG/Fibre.lean: abstract physical admissibility and evidence compatibility predicates; nonempty-fibre invariant.
-3. AG/Witness.lean: constructive lower-bound witness theorem.
-4. AG/Enclosure.lean: range-enclosure-to-diameter theorem.
-5. AG/Approximation.lean: certified approximation-error propagation.
-6. AG/Certificate.lean: certificate identity and scope contracts.
-7. AG/Reuse.lean: dependency-preservation theorem.
-8. AG/Composition.lean: subsystem interfaces and end-to-end theorem.
+Implemented modules:
 
-Do not use sorry, axioms standing in for engineering claims, or unverified imported theorem statements. Record the exact Lean toolchain, Mathlib revision (if used), compiler output and axiom audit. Keep the current formal baseline as a rollback point.
+1. `Fibre.lean`: `EvidenceModel`, the joint physical/evidence-compatible fibre, membership projections, nonemptiness from a witness and an empty-fibre equivalence.
+2. `Decision.lean`: `DecisionCertificate` is parameterized by an `EvidenceModel` and evidence record. Its admissible domain is the evidence fibre, not an unrelated predicate. The diameter is characterized as the least natural-number upper bound of all outcome gaps on that fibre. A constructive pair witnesses the lower bound. PASS, FAIL, ABSTAIN and verdict completeness are proved.
+3. `Examples.lean`: finite two-state fixtures exercise all three verdicts; the FAIL witness belongs to the same evidence fibre.
+4. `AxiomAudit.lean`: emits the axiom dependencies of the formal results during CI.
 
-**Compiler constraint:** the repository's formal directory is currently a minimal Lean 4.19 scaffold and its lakefile does not declare Mathlib. The local execution environment for this session has no lean or lake executable. Therefore no Lean source is represented as compiler-checked here. First provision the pinned toolchain and dependencies, run a baseline build, and only then add proof files.
+The pinned `leanprover/lean4:v4.19.0` GitHub Actions build and direct axiom report have passed on the research branch. The four core decision theorems and five fibre lemmas report no axiom dependencies. The concrete verdict fixtures report only Lean's standard `propext` dependency. No `sorryAx`, `Classical.choice` or project-defined axiom appears in the audited declarations.
+
+Build and audit commands, from `formal/`:
+
+```sh
+lake build MovingSpaceFormal
+lake env lean MovingSpaceFormal/AG/AxiomAudit.lean
+```
+
+The finite `Bool` model is a logical contract test, not an engineering validation. The current development uses `Nat`; it does not yet formalize general real-valued or unbounded diameters, continuous state spaces, FEM/ROM enclosures, statistical ATTS guarantees, CAL certificate verification, or CTR preservation. Those remain separate proof obligations.
+
+Do not use `sorry`, project axioms standing in for engineering claims, or unverified imported theorem statements. Preserve the current passing build as a rollback point.
 
 ## 9. Explicit non-goals and failure cases
 
