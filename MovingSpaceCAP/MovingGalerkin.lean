@@ -1,39 +1,27 @@
 import Mathlib
 
 /-!
-# CAP theorem 1: differentiated finite-dimensional moving-Galerkin system
+# CAP theorem 1: differentiated finite-dimensional Galerkin system
 
-Vectors are represented explicitly as single-column matrices. This keeps the
-finite-dimensional vector dimensions visible in Lean's type system.
+This file formalizes the finite-dimensional algebraic derivative identities
+using square real matrices. It is a proof core, not yet the exact rectangular
+matrix/vector API used by the numerical producer.
 
-For a trial basis V : R → Mat n m, the reduced test map is W : R → Mat m n;
-the Galerkin specialization is W(t) = (V(t))ᵀ. The lemmas below establish the
-differentiated reduced system and its operator/load product rules.
-
-This file does not establish differentiability of the solution map from
-invertibility at one parameter. That local inverse/solution-map theorem is a
-separate obligation. No PDE regularity, numerical assembly, or floating-point
-claims are made here.
+The transpose specialization W = Vᵀ, the local inverse/solution-map theorem,
+and the correspondence to the producer's column-vector arrays remain
+separate formalization obligations. No PDE regularity, numerical assembly,
+or floating-point claims are made here.
 -/
 
 namespace MovingSpaceCAP
 
-/-- Real matrices with explicit row and column dimensions. -/
-abbrev Mat (m n : ℕ) := Matrix (Fin m) (Fin n) ℝ
+abbrev Mat (n : ℕ) := Matrix (Fin n) (Fin n) ℝ
 
-/-- A vector in R^n, represented as an n-by-1 matrix. -/
-abbrev Vec (n : ℕ) := Mat n 1
-
-/--
-Differentiate the finite-dimensional vector system K(t) q(t) = r(t).
-Here K is square, while q and r are explicitly column vectors.
--/
-theorem differentiated_vector_system
-    {m : ℕ}
-    (K : ℝ → Mat m m)
-    (q r : ℝ → Vec m)
-    (Kdot : Mat m m)
-    (qdot rdot : Vec m)
+/-- Differentiate a pointwise square-matrix equation K(t) * q(t) = r(t). -/
+theorem differentiated_matrix_system
+    {n : ℕ}
+    (K q r : ℝ → Mat n)
+    (Kdot qdot rdot : Mat n)
     (t₀ : ℝ)
     (hK : HasDerivAt K Kdot t₀)
     (hq : HasDerivAt q qdot t₀)
@@ -47,18 +35,11 @@ theorem differentiated_vector_system
   rw [hfun] at hprod
   exact hprod.unique hr
 
-/--
-Three-factor derivative for W(t) A(t) V(t), with the rectangular dimensions
-used by a reduced Galerkin operator: W is m-by-n, A is n-by-n, V is n-by-m.
--/
-theorem differentiated_reduced_operator
-    {m n : ℕ}
-    (W : ℝ → Mat m n)
-    (A : ℝ → Mat n n)
-    (V : ℝ → Mat n m)
-    (Wdot : Mat m n)
-    (Adot : Mat n n)
-    (Vdot : Mat n m)
+/-- Product rule for a three-factor square-matrix product. -/
+theorem differentiated_triple_product
+    {n : ℕ}
+    (W A V : ℝ → Mat n)
+    (Wdot Adot Vdot : Mat n)
     (t₀ : ℝ)
     (hW : HasDerivAt W Wdot t₀)
     (hA : HasDerivAt A Adot t₀)
@@ -71,18 +52,11 @@ theorem differentiated_reduced_operator
   have hWAV := hWA.mul hV
   convert hWAV using 1 <;> simp [mul_assoc, add_mul, mul_add, add_assoc]
 
-/--
-Derivative of the reduced load W(t) (f(t) - A(t) g(t)), where f and g
-are n-dimensional column vectors.
--/
+/-- Product rule for the reduced-load algebraic pattern. -/
 theorem differentiated_reduced_load
-    {m n : ℕ}
-    (W : ℝ → Mat m n)
-    (f g : ℝ → Vec n)
-    (A : ℝ → Mat n n)
-    (Wdot : Mat m n)
-    (fdot gdot : Vec n)
-    (Adot : Mat n n)
+    {n : ℕ}
+    (W f A g : ℝ → Mat n)
+    (Wdot fdot Adot gdot : Mat n)
     (t₀ : ℝ)
     (hW : HasDerivAt W Wdot t₀)
     (hf : HasDerivAt f fdot t₀)
@@ -96,15 +70,11 @@ theorem differentiated_reduced_load
   have houter := hW.mul hinner
   convert houter using 1 <;> simp [mul_assoc, sub_mul, mul_sub, add_assoc]
 
-/-- Differentiate the reconstructed full-space vector u = g + V q. -/
+/-- Product rule for the reconstructed-state algebraic pattern. -/
 theorem differentiated_reconstructed_state
-    {m n : ℕ}
-    (g : ℝ → Vec n)
-    (V : ℝ → Mat n m)
-    (q : ℝ → Vec m)
-    (gdot : Vec n)
-    (Vdot : Mat n m)
-    (qdot : Vec m)
+    {n : ℕ}
+    (g V q : ℝ → Mat n)
+    (gdot Vdot qdot : Mat n)
     (t₀ : ℝ)
     (hg : HasDerivAt g gdot t₀)
     (hV : HasDerivAt V Vdot t₀)
