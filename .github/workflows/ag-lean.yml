@@ -27,3 +27,4 @@ jobs:
         with:
           lake-package-directory: formal
           use-mathlib-cache: false
+          axiom-audit: true
