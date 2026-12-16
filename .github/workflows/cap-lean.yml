@@ -10,6 +10,7 @@ on:
       - "lakefile.lean"
       - "lake-manifest.json"
       - "MovingSpaceCAP/**"
+      - "MovingSpaceCAP.lean"
       - ".github/workflows/cap-lean.yml"
 
 jobs:
@@ -17,6 +18,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install pinned Lean and generate dependency manifest
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.19.0
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/lake" update
       - name: Set up Lean and Mathlib cache
         uses: leanprover/lean-action@v1
         with:
@@ -25,7 +31,7 @@ jobs:
         run: lake build
       - name: Reject proof holes
         run: |
-          if grep -R -n -E '\b(sorry|admit)\b' MovingSpaceCAP; then
+          if grep -R -n -E '\b(sorry|admit)\b' MovingSpaceCAP MovingSpaceCAP.lean; then
             echo "Unfinished proof term detected."
             exit 1
           fi
