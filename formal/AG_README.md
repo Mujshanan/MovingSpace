@@ -1,10 +1,30 @@
 # AG Formalization Status
 
-- Lean toolchain: `leanprover/lean4:v4.19.0`
-- Mathlib: not currently required by the abstract decision module.
-- Build command: `lake build MovingSpaceFormal` from this directory (or `lake build` for the package default).
-- Axiom report: `lake env lean MovingSpaceFormal/AG/AxiomAudit.lean`.
-- First formal module: `MovingSpaceFormal/AG/Decision.lean`.
-- Current scope: natural-number decision-bound logic only. The general real-valued fibre diameter, admissibility construction, solver enclosures and engineering instantiations remain future proof obligations.
+## Pinned environment
 
-The CI build is not a proof of the physical engineering assumptions. It verifies only the Lean declarations included in this library.
+- Lean toolchain: `leanprover/lean4:v4.19.0`
+- Mathlib: not required by the current abstract modules.
+- Build command: `lake build MovingSpaceFormal` from this directory.
+- Axiom report: `lake env lean MovingSpaceFormal/AG/AxiomAudit.lean`.
+
+## Formal modules
+
+- `MovingSpaceFormal/AG/Fibre.lean`: separates physical admissibility from evidence compatibility and defines their joint evidence fibre. Proves membership, projection and empty-fibre lemmas.
+- `MovingSpaceFormal/AG/Decision.lean`: defines certificates directly over an `EvidenceModel` and evidence record. The diameter is characterized as the least natural-number upper bound of all outcome gaps on that fibre. The lower bound has a constructive admissible-pair witness. Proves PASS, FAIL, ABSTAIN and verdict-completeness theorems.
+- `MovingSpaceFormal/AG/Examples.lean`: finite two-state fixtures for PASS, FAIL and ABSTAIN; the FAIL fixture exposes a pair in the same evidence fibre.
+- `MovingSpaceFormal/AG/AxiomAudit.lean`: prints axiom dependencies for the core theorems, fibre lemmas and examples.
+
+## Verification status
+
+The GitHub Actions Lean 4.19 build and direct axiom report passed on the research branch.
+
+- Core decision theorems: no axiom dependencies.
+- Evidence-fibre lemmas: no axiom dependencies.
+- Concrete verdict fixtures: depend on Lean's standard `propext` axiom.
+- No `sorryAx`, `Classical.choice` or project-defined axiom appears in the audited declarations.
+
+## Scope limits
+
+The current certificate uses `Nat` and a finite toy state model. It verifies the logical contract and the physical/evidence fibre interface, not an engineering analysis. The general real-valued or unbounded diameter, continuous state spaces, cross-mechanism constitutive constraints, ROM/FEM enclosure qualification, ATTS statistical guarantees, CAL certificate verification and CTR preservation theorem remain open proof obligations.
+
+A successful Lean build is not a proof of the physical assumptions supplied to an engineering model, nor is it a structural-safety or code-compliance certificate.
