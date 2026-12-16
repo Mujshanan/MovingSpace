@@ -33,12 +33,62 @@ The assembled theorem is conditional on differentiability of q. It derives
 the reduced-coordinate sensitivity equation from the assembled operator/load
 derivatives, but does not yet prove q is differentiable from invertibility.
 
+## Solution-map proof route (pinned Mathlib 4.19)
+
+The next theorem should be proved without assuming differentiability of q.
+
+Let K : ℝ → Matrix (Fin m) (Fin m) ℝ and r : ℝ → (Fin m → ℝ) be
+differentiable at t₀, and assume IsUnit (K t₀). Define q(t) by the unique
+solution of K(t)q(t)=r(t) wherever K(t) is invertible.
+
+The source inspection of the pinned v4.19.0 Mathlib tag confirms:
+
+- `Continuous.matrix_det` in
+  `Mathlib/Topology/Instances/Matrix.lean` proves continuity of the
+  determinant from continuity of matrix entries.
+- `Matrix.isUnit_iff_isUnit_det` in
+  `Mathlib/LinearAlgebra/Matrix/NonsingularInverse.lean` connects matrix
+  invertibility to invertibility of its determinant.
+- `Matrix.inv_def` defines the nonsingular matrix inverse as
+  `Ring.inverse A.det • A.adjugate`.
+- `Continuous.matrix_adjugate` and
+  `continuousAt_matrix_inv` are also present in
+  `Mathlib/Topology/Instances/Matrix.lean`.
+- `hasFDerivAt_ringInverse` in
+  `Mathlib/Analysis/Calculus/FDeriv/Mul.lean` applies to normed rings with
+  `HasSummableGeomSeries`; do not invoke it for matrices until the required
+  normed-ring and geometric-series instances are explicitly established.
+
+A conservative proof decomposition is therefore:
+
+1. Prove continuity of t ↦ K(t). Entrywise differentiability implies
+   entrywise continuity; assemble with `continuous_matrix`.
+2. Apply `Continuous.matrix_det` to obtain continuity of t ↦ det(K(t)).
+3. Use nonvanishing at t₀ and continuity of the real determinant to obtain
+   a neighborhood where det(K(t)) ≠ 0; use
+   `Matrix.isUnit_iff_isUnit_det` to obtain IsUnit(K(t)).
+4. Establish differentiability of the determinant and adjugate entrywise.
+   Both are finite polynomial expressions in matrix entries: determinant is
+   a finite sum over permutations of finite products, and adjugate entries
+   are signed determinants of minors.
+5. Differentiate the explicit formula
+   `K(t)⁻¹ = Ring.inverse (K(t).det) • (K(t)).adjugate`
+   on that neighborhood, using scalar inverse differentiability at a
+   nonzero real and the product rule.
+6. Define q(t) = K(t)⁻¹.mulVec r(t), establish K(t)q(t)=r(t) on the
+   neighborhood, and differentiate. The existing componentwise system
+   lemma then yields K q' = r' - K' q.
+
+This route is deliberately explicit. It avoids assuming an unverified
+normed-ring instance for matrices. The polynomial derivative lemmas and the
+assembled solution-map theorem are not yet implemented or compiler-checked.
+
 ## Remaining formal obligations
 
 1. Specialize the test map to W(t)=V(t)ᵀ in the assembled theorem, discharging
    its entrywise derivative hypotheses with the transpose lemma.
-2. Prove local invertibility of K(t) near t0 from continuity and
-   invertibility at t0.
+2. Prove local invertibility of K(t) near t₀ from continuity and
+   invertibility at t₀.
 3. Prove differentiability of q(t)=K(t)⁻¹r(t), rather than assuming it.
 4. Compile with the pinned Lean/Mathlib toolchain, inspect the axiom report,
    and verify there are no proof holes.
