@@ -41,7 +41,7 @@ The result is useful in two ways. First, it gives a clean sensitivity-error deco
 
 ### 1.1 Contributions
 
-The present manuscript makes the following claims, subject to the assumptions stated in Section 2.
+The present manuscript records a mathematically valid estimate under the assumptions stated in Section 2. Its status as a standalone research contribution is **conditional and not yet established**. The estimate is complementary to output-oriented sensitivity estimators, but its closure generality is not essential for conventional finite-dimensional FEM.
 
 - **Closure-based formulation.** The sensitivity-error argument is carried out on the Hilbert-space closure of a possibly nonclosed linear Galerkin trial space.
 - **Orthogonal decomposition.** The sensitivity error is split into a component in the closed trial-space envelope and a component in its orthogonal complement.
@@ -542,6 +542,17 @@ Elliott and Ranner develop an abstract theory for continuous-in-time evolving fi
 
 The moving-domain diffusion calculation in Section 4 is a specialization of the standard pullback machinery. Its role is to make the derivative-form constant in A3 explicit and to provide a reproducible test case. The coefficient derivative itself is not presented as a new shape-calculus result.
 
+### 9.4 Direct comparison with Lewis–Patera–Peraire (2000)
+
+A separate equation-level comparison is maintained in `research/prior-art/PEDAT_V04A_vs_Lewis_Patera_Peraire_2000.md`. The essential distinction is:
+
+- Lewis–Patera–Peraire bound a scalar output sensitivity using a coupled primal/sensitivity system, adjoint equations, hybrid fluxes, reconstructed errors, and lower/upper output estimators.
+- The present theorem bounds the full Hilbert-space norm of the derivative of the Galerkin state error using differentiated orthogonality and an orthogonal projection decomposition.
+
+The statements are not identical, but the earlier work is direct prior art for rigorous FEM sensitivity-error control. The current estimate does not provide the output-specific computable enclosure developed by Lewis–Patera–Peraire. Its closure extension is valid, but ordinary finite-dimensional FE spaces are already closed. Therefore, the current theorem alone is not yet a sufficiently compelling standalone novelty claim.
+
+**Publication decision: conditional hold.** Preserve Theorem 3.1 as a supporting result and redirect the main research contribution toward a basis-invariant moving-space sensitivity theorem. This requires a precise subspace-path definition, transport/normal-velocity terms, invariance under time-dependent basis changes, comparison with ALE/evolving-FE theory, and a benchmark where the new term has a measurable effect. Do not claim that the moving-space theorem is complete.
+
 ### 9.4 Provisional novelty assessment
 
 | Candidate claim | Assessment |
@@ -568,7 +579,7 @@ A closure-based sensitivity-error estimate has been derived for parameter-depend
 \]
 The proof uses closure extension of Galerkin orthogonality, a projection estimate for the in-space component, and an exact identity for the orthogonal-complement component. A moving-domain scalar-diffusion specialization identifies the full derivative of the pulled-back coefficient tensor.
 
-The result provides an analytical structure for a sensitivity-error estimation programme. However, prior work already addresses a posteriori bounds for sensitivity derivatives and evolving finite element spaces. The precise novelty of the closure-based decomposition must therefore be established by direct mathematical comparison. Formal proof verification, numerical benchmark execution and the construction of certified estimator inputs remain necessary before the framework can be described as computationally certified.
+The result provides an analytical estimate complementary to output-oriented sensitivity bounds. The equation-level comparison with Lewis–Patera–Peraire (2000) shows that the two targets and constructions differ, but also that sensitivity-error bounding is established prior art. The closure extension is mathematically valid but weak as a standalone contribution for conventional finite-dimensional FEM. The current standalone-paper plan is therefore on conditional hold; the stronger research direction is a basis-invariant moving-space sensitivity theorem. Formal proof verification, numerical benchmark execution and certified estimator inputs remain incomplete.
 
 ---
 
