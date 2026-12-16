@@ -8,9 +8,9 @@ material data, stiffness matrices, or their parameter derivatives.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from fractions import Fraction
 from math import isqrt
-from typing import Sequence
 
 ScalarMatrix = Sequence[Sequence[float]]
 ScalarVector = Sequence[float]
