@@ -22,6 +22,8 @@ The GitHub Actions Lean 4.19 build and direct axiom report passed on the researc
 - Core decision theorems: no axiom dependencies.
 - Evidence-fibre lemmas: no axiom dependencies.
 - CTR upper-bound, lower-witness and combined inheritance theorems: no axiom dependencies.
+- Coarse outcome-enclosure lemmas: no axiom dependencies.
+- The sharper interval-width arithmetic lemma and its diameter corollary: depend on Lean's standard `propext` and `Quot.sound` axioms because the current proof uses the `omega` arithmetic tactic. This is not a project-defined axiom or `sorryAx`.
 - Concrete verdict fixtures: depend on Lean's standard `propext` axiom.
 - No `sorryAx`, `Classical.choice` or project-defined axiom appears in the audited declarations.
 
