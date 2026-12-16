@@ -75,7 +75,7 @@ theorem fail_sound {State Evidence : Type}
     (h : classify c = Verdict.fail) :
     ∃ x y, evidenceFibre c.model c.evidence x ∧
       evidenceFibre c.model c.evidence y ∧
-      c.tolerance < outcomeGap x y := by
+      c.tolerance < c.outcomeGap x y := by
   by_cases hu : c.upper ≤ c.tolerance
   · rw [classify, if_pos hu] at h
     cases h
