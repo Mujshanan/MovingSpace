@@ -21,6 +21,7 @@ structure DecisionCertificate (State Evidence : Type) where
   lower : Nat
   upper : Nat
   tolerance : Nat
+  outcomeGap : State → State → Nat
   fibre_nonempty : ∃ x, evidenceFibre model evidence x
   /-- Every outcome gap on the evidence fibre is bounded by the diameter. -/
   diameter_upper_bound :
