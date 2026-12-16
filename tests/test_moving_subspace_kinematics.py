@@ -134,3 +134,43 @@ def test_normal_error_derivative_identity_with_nonzero_normal_velocity() -> None
 
     assert np.linalg.norm(_normal_velocity(p, p_dot)) > 1.0e-3
     np.testing.assert_allclose(left, right, rtol=1.0e-12, atol=1.0e-12)
+
+def test_exact_rotating_line_saturates_projector_sensitivity_bound() -> None:
+    """Exact R^2 example: both orthogonal sensitivity components are nonzero."""
+    omega = 0.7
+    a, b = 1.3, -0.6
+    basis = np.array([[1.0], [0.0]])
+    basis_dot = np.array([[0.0], [omega]])
+    p = _projector(basis)
+    p_dot = _projector_derivative(basis, basis_dot)
+    identity = np.eye(2)
+    q = identity - p
+    normal_velocity = _normal_velocity(p, p_dot)
+
+    y = np.array([a, b])
+    y_h = p @ y
+    error = y_h - y
+    error_dot = p_dot @ y  # y is constant and y_h(theta)=P(theta)y.
+
+    in_space = p @ error_dot
+    normal = q @ error_dot
+    np.testing.assert_allclose(
+        normal,
+        normal_velocity @ y_h,
+        rtol=0.0,
+        atol=1.0e-13,
+    )
+    np.testing.assert_allclose(in_space, np.array([omega * b, 0.0]), atol=1.0e-13)
+    np.testing.assert_allclose(normal, np.array([0.0, omega * a]), atol=1.0e-13)
+
+    # For the identity form, beta*delta=0 and nu=|omega|.
+    nu = np.linalg.norm(normal_velocity, ord=2)
+    eta_perp = np.linalg.norm(normal)
+    bound = np.sqrt((nu * np.linalg.norm(error)) ** 2 + eta_perp**2)
+    np.testing.assert_allclose(
+        np.linalg.norm(error_dot),
+        bound,
+        rtol=1.0e-13,
+        atol=1.0e-13,
+    )
+
