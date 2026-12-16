@@ -278,6 +278,46 @@ The result assumes exact orthogonality in a common ambient Hilbert space and a \
 
 These cases require additional transfer, transport, or stability terms.
 
+## 8.1 Exact rotating-subspace sanity check
+
+Take (H=\mathbb R^2) with its Euclidean inner product and let
+[
+u(t)=\begin{pmatrix}\cos(\omega t)\\\sin(\omega t)\end{pmatrix},
+qquad
+P(t)=u(t)u(t)^T.
+]
+Then (V_h(t)=\operatorname{span}\{u(t)\}). At (t=0),
+[
+P=\begin{pmatrix}1&0\\0&0\end{pmatrix},
+qquad
+N=\begin{pmatrix}0&0\\\omega&0\end{pmatrix}.
+]
+Choose a constant continuous vector (y(t)=(a,b)^T), the identity form (b_t(x,z)=x^Tz), and the Galerkin projection (y_h(t)=P(t)y). Then
+[
+y_h(0)=\begin{pmatrix}a\\0\end{pmatrix},quad
+e(0)=\begin{pmatrix}0\\-b\end{pmatrix},quad
+\dot y_h(0)=\begin{pmatrix}\omega b\\\omega a\end{pmatrix}.
+]
+Consequently,
+[
+P\dot e=\begin{pmatrix}\omega b\\0\end{pmatrix},
+qquad
+Q\dot e=\begin{pmatrix}0\\\omega a\end{pmatrix}=Ny_h(0).
+]
+Here (dot b=0), (delta=0), (
+u=|\omega|), and
+[
+\eta_\perp=|\omega a|,qquad
+\beta\delta+\nu\|e\|=|\omega b|.
+]
+The bound (6.2) is exact:
+[
+\|\dot e\|_2
+=|\omega|\sqrt{a^2+b^2}
+=\sqrt{(\omega b)^2+(\omega a)^2}.
+]
+This example checks the signs and the separation of tangential and normal contributions. It is an algebraic unit test, not a PDE/FEM convergence benchmark.
+
 ## 9. Relation to evolving finite-element theory and novelty status
 
 Elliott and Ranner (2021) develop a broad abstract theory of continuous-in-time evolving finite-element spaces on evolving bulk and surface domains. Their framework uses time-dependent spaces, material derivatives, transport formulae, and abstract finite-element approximation results. This is established prior art for evolving FE spaces and transport of discrete functions. The present note does not claim to introduce evolving finite elements, ALE methods, or material derivatives.
