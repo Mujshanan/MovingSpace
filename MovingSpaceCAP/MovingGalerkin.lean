@@ -3,14 +3,15 @@ import Mathlib
 /-!
 # CAP theorem 1: differentiated finite-dimensional Galerkin system
 
-This file formalizes the finite-dimensional algebraic derivative identities
-using square real matrices. It is a proof core, not yet the exact rectangular
-matrix/vector API used by the numerical producer.
+This file develops the finite-dimensional derivative identities in two layers:
+square-matrix algebra lemmas and componentwise finite-sum lemmas for the
+rectangular moving-Galerkin operator, reduced load, and reconstructed state.
 
-The transpose specialization W = Vᵀ, the local inverse/solution-map theorem,
-and the correspondence to the producer's column-vector arrays remain
-separate formalization obligations. No PDE regularity, numerical assembly,
-or floating-point claims are made here.
+The assembled reduced-coordinate theorem still assumes differentiability of
+the reduced coordinates. The local invertibility and solution-map
+differentiability argument remains a separate formalization obligation.
+No PDE regularity, numerical assembly correctness, or floating-point claims
+are made here.
 -/
 
 namespace MovingSpaceCAP
