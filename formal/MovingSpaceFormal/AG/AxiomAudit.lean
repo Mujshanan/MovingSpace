@@ -2,7 +2,8 @@ import MovingSpaceFormal.AG.Decision
 
 /-!
 Axiom audit for the first AG decision theorem layer.
-The expected output for each theorem is an empty axiom list.
+The expected output is limited to standard Lean core axioms; in particular,
+no sorryAx, Classical.choice or project-defined axiom is permitted.
 These commands are intentionally part of the imported build so the audit
 appears in the Lean CI log.
 -/
