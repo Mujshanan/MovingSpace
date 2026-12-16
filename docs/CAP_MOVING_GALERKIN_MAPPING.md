@@ -2,51 +2,41 @@
 
 ## Scope
 
-The Lean project pins Lean 4.19.0 and Mathlib 4.19.0. The current proof file
-contains square-matrix derivative identities only. It excludes PDE regularity,
-coercivity, continuum Galerkin orthogonality, floating-point roundoff, and
-engineering model validity.
+The Lean project pins Lean 4.19.0 and Mathlib 4.19.0. The proof work is
+finite-dimensional and algebraic. It excludes PDE regularity, coercivity,
+continuum Galerkin orthogonality, floating-point roundoff, and engineering
+model validity.
 
-## Current formal proof core
+## Current formal proof components
 
-`MovingSpaceCAP.Mat n` is the square real-matrix algebra. The current lemmas
-prove the algebraic derivative patterns for:
+The file contains two layers:
 
-- a pointwise square-matrix system K(t) q(t) = r(t);
-- a three-factor square-matrix product W(t) A(t) V(t);
-- a reduced-load square-matrix product W(t)(f(t) - A(t)g(t));
-- a reconstructed-state square-matrix pattern g(t) + V(t)q(t).
+1. **Square-matrix algebra lemmas** for the differentiated system, three-factor
+   product, reduced-load pattern, and reconstructed-state pattern. These use
+   the standard derivative rule within a single square-matrix normed algebra.
+2. **A componentwise vector-action lemma.** The function
+   `matrixAction K q i = ∑ j, K i j * q j` explicitly expands matrix-vector
+   action into finite scalar sums. The theorem
+   `differentiated_matrix_action_component` differentiates this sum using
+   entrywise derivatives. The theorem
+   `differentiated_vector_system_component` then proves, component by
+   component, the differentiated identity for K(t)q(t)=r(t).
 
-The differentiated-system identity is conditional on differentiability of
-K, q and r and the pointwise system equation. It does not yet prove the
-differentiability of q from invertibility of K at the reference parameter.
-
-## Why the rectangular vector theorem is still open
-
-The producer uses rectangular arrays: A is n-by-n, V is n-by-m, q and r are
-column vectors, and the reduced system is m-dimensional. The direct
-rectangular formulas involve matrix multiplication across different matrix
-types and matrix-vector multiplication.
-
-The ordinary `HasDerivAt.mul` rule used by the current square-matrix proof
-is stated for multiplication in one normed algebra. It cannot simply be
-applied to rectangular matrix products or to `Matrix.mulVec`. The exact
-producer-shaped theorem therefore requires a separate componentwise proof
-using finite sums (or a proved continuous-bilinear derivative abstraction).
-Do not treat the current square-matrix lemmas as the final vector theorem.
+The componentwise vector theorem is the correct finite-dimensional vector
+shape for the reduced-system identity. It avoids incorrectly applying the
+same-normed-algebra multiplication rule to rectangular matrix products.
 
 ## Remaining formal obligations
 
-1. Prove componentwise differentiation of `K(t) *ᵥ q(t)`, with the
-   derivative equal to `Kdot *ᵥ q(t0) + K(t0) *ᵥ qdot`.
-2. Prove the rectangular operator and load derivative formulas, including
-   the transpose relation W(t) = V(t)ᵀ.
-3. Prove local invertibility of K(t) near t0 from continuity and
+1. Prove rectangular reduced-operator and reduced-load derivative formulas
+   componentwise, including the transpose relation W(t)=V(t)ᵀ.
+2. Prove local invertibility of K(t) near t0 from continuity and
    invertibility at t0.
-4. Prove differentiability of q(t)=K(t)⁻¹r(t), rather than assuming it.
-5. Prove the rectangular reconstructed-state formula
-   `udot = gdot + Vdot *ᵥ q + V *ᵥ qdot`.
-6. Compile with the pinned Lean/Mathlib toolchain and inspect the axiom report.
+3. Prove differentiability of q(t)=K(t)⁻¹r(t), rather than assuming it.
+4. Prove the reconstructed-state formula componentwise:
+   `udot = gdot + Vdot*q + V*qdot`.
+5. Compile with the pinned Lean/Mathlib toolchain, inspect the axiom report,
+   and verify there are no proof holes.
 
 Until these are complete and CI passes, do not label the work CAP-verified.
 
