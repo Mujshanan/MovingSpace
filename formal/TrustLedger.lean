@@ -40,7 +40,8 @@ def buildRecord (n : Name) : MetaM Record := do
   let valueEdges := match info.value? with
     | some value => value.getUsedConstants
     | none => #[]
-  let edges := (typeEdges ++ valueEdges).eraseDup |>.filter (· != n)
+  let edges := (typeEdges ++ valueEdges).foldl (init := #[]) fun acc edge =>
+    if edge == n || acc.contains edge then acc else acc.push edge
   let axioms ← collectAxioms n
   return {
     name := n
@@ -63,7 +64,7 @@ end TrustLedger
 open TrustLedger in
 elab "#trustLedger " n:ident : command => do
   let record ← liftTermElabM <| buildRecord n.getId
-  logInfo m!"name: {record.name}\nstatement hash: {record.stmtHash}\nedges ({record.edges.size}): {record.edges}\naxioms: {record.axioms}\nverdict: {record.verdict}"
+  logInfo m!"name: {record.name}\nstatement hash: {record.stmtHash}\nedges ({record.edges.size}): {record.edges}\naxioms: {record.axioms}\nverdict: {repr record.verdict}"
 
 open TrustLedger in
 elab "#trustLedgerCheck " n:ident " => " expected:ident : command => do
@@ -73,5 +74,5 @@ elab "#trustLedgerCheck " n:ident " => " expected:ident : command => do
     | .error message => throwError message
   let record ← liftTermElabM <| buildRecord n.getId
   unless record.verdict == expectedVerdict do
-    throwError m!"TrustLedger acceptance failure for {n.getId}: expected {expectedVerdict}, got {record.verdict}; axioms={record.axioms}"
+    throwError m!"TrustLedger acceptance failure for {n.getId}: expected {repr expectedVerdict}, got {repr record.verdict}; axioms={record.axioms}"
   logInfo m!"TrustLedger acceptance passed: {n.getId} => {record.verdict}"
