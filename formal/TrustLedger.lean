@@ -75,4 +75,4 @@ elab "#trustLedgerCheck " n:ident " => " expected:ident : command => do
   let record ← liftTermElabM <| buildRecord n.getId
   unless record.verdict == expectedVerdict do
     throwError m!"TrustLedger acceptance failure for {n.getId}: expected {repr expectedVerdict}, got {repr record.verdict}; axioms={record.axioms}"
-  logInfo m!"TrustLedger acceptance passed: {n.getId} => {record.verdict}"
+  logInfo m!"TrustLedger acceptance passed: {n.getId} => {repr record.verdict}"
