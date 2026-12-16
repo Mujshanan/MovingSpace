@@ -2,48 +2,51 @@
 
 ## Scope
 
-The Lean project pins Lean 4.19.0 and Mathlib 4.19.0. The proof core is
-finite-dimensional and matrix-algebraic. It excludes PDE regularity, coercivity,
-continuum Galerkin orthogonality, floating-point roundoff, and engineering
-model validity.
+The Lean project pins Lean 4.19.0 and Mathlib 4.19.0. The current proof file
+contains square-matrix derivative identities only. It excludes PDE regularity,
+coercivity, continuum Galerkin orthogonality, floating-point roundoff, and
+engineering model validity.
 
-## Dimension-correct formalization
+## Current formal proof core
 
-The Lean type `Mat m n` is an `m × n` real matrix. A vector in
-`R^n` is represented as a single-column matrix `Vec n = Mat n 1`.
-The formal system theorem therefore has the exact rectangular dimensions:
+`MovingSpaceCAP.Mat n` is the square real-matrix algebra. The current lemmas
+prove the algebraic derivative patterns for:
 
-- `A(t)`: n × n;
-- `V(t)`: n × m;
-- `W(t)`: m × n, specialized to `V(t)ᵀ);
-- `K(t) = W(t) A(t) V(t)`: m × m;
-- `f(t), g(t)`: n × 1;
-- `r(t) = W(t)(f(t) - A(t)g(t))`: m × 1;
-- `q(t)`: m × 1;
-- `u(t) = g(t) + V(t)q(t)`: n × 1.
+- a pointwise square-matrix system K(t) q(t) = r(t);
+- a three-factor square-matrix product W(t) A(t) V(t);
+- a reduced-load square-matrix product W(t)(f(t) - A(t)g(t));
+- a reconstructed-state square-matrix pattern g(t) + V(t)q(t).
 
-The theorem `MovingSpaceCAP.differentiated_vector_system` proves, conditional
-on differentiability of K, q and r and the pointwise equation K(t)q(t)=r(t),
+The differentiated-system identity is conditional on differentiability of
+K, q and r and the pointwise system equation. It does not yet prove the
+differentiability of q from invertibility of K at the reference parameter.
 
-`Kdot * q(t0) + K(t0) * qdot = rdot`.
+## Why the rectangular vector theorem is still open
 
-The separate `differentiated_reduced_operator` and
-`differentiated_reduced_load` lemmas prove the product-rule expansions for
-the reduced operator and reduced load. In the Galerkin specialization
-`W(t)=V(t)ᵀ), these are the required algebraic terms.
+The producer uses rectangular arrays: A is n-by-n, V is n-by-m, q and r are
+column vectors, and the reduced system is m-dimensional. The direct
+rectangular formulas involve matrix multiplication across different matrix
+types and matrix-vector multiplication.
+
+The ordinary `HasDerivAt.mul` rule used by the current square-matrix proof
+is stated for multiplication in one normed algebra. It cannot simply be
+applied to rectangular matrix products or to `Matrix.mulVec`. The exact
+producer-shaped theorem therefore requires a separate componentwise proof
+using finite sums (or a proved continuous-bilinear derivative abstraction).
+Do not treat the current square-matrix lemmas as the final vector theorem.
 
 ## Remaining formal obligations
 
-The current file is dimension-correct and uses column vectors, but it is not
-yet a complete formalization of the original theorem statement:
-
-1. Prove the derivative transport through matrix transpose, so the derivative
-   of W is explicitly tied to V-dot-transpose.
-2. Prove local invertibility of K(t) near t0 from continuity of K and
+1. Prove componentwise differentiation of `K(t) *ᵥ q(t)`, with the
+   derivative equal to `Kdot *ᵥ q(t0) + K(t0) *ᵥ qdot`.
+2. Prove the rectangular operator and load derivative formulas, including
+   the transpose relation W(t) = V(t)ᵀ.
+3. Prove local invertibility of K(t) near t0 from continuity and
    invertibility at t0.
-3. Prove differentiability of the local solution q(t)=K(t)⁻¹r(t), rather than
-   assuming hq in the differentiated-system identity.
-4. Compile with the pinned Lean/Mathlib toolchain and inspect the axiom report. The reconstructed-state derivative is now stated separately in `differentiated_reconstructed_state`.
+4. Prove differentiability of q(t)=K(t)⁻¹r(t), rather than assuming it.
+5. Prove the rectangular reconstructed-state formula
+   `udot = gdot + Vdot *ᵥ q + V *ᵥ qdot`.
+6. Compile with the pinned Lean/Mathlib toolchain and inspect the axiom report.
 
 Until these are complete and CI passes, do not label the work CAP-verified.
 
