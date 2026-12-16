@@ -96,4 +96,23 @@ theorem differentiated_reduced_load
   have houter := hW.mul hinner
   convert houter using 1 <;> simp [mul_assoc, sub_mul, mul_sub, add_assoc]
 
+/-- Differentiate the reconstructed full-space vector u = g + V q. -/
+theorem differentiated_reconstructed_state
+    {m n : ℕ}
+    (g : ℝ → Vec n)
+    (V : ℝ → Mat n m)
+    (q : ℝ → Vec m)
+    (gdot : Vec n)
+    (Vdot : Mat n m)
+    (qdot : Vec m)
+    (t₀ : ℝ)
+    (hg : HasDerivAt g gdot t₀)
+    (hV : HasDerivAt V Vdot t₀)
+    (hq : HasDerivAt q qdot t₀) :
+    HasDerivAt (fun t => g t + V t * q t)
+      (gdot + Vdot * q t₀ + V t₀ * qdot) t₀ := by
+  have hVq := hV.mul hq
+  have hsum := hg.add hVq
+  convert hsum using 1 <;> simp [add_assoc]
+
 end MovingSpaceCAP
