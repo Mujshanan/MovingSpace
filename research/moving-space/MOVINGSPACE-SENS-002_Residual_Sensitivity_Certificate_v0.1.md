@@ -1,6 +1,6 @@
 # MOVINGSPACE-SENS-002 — Residual-Based Sensitivity Certificate for a Moving-Space Truss
 
-**Version:** 0.2  
+**Version:** 0.3  
 **Date:** 16 December 2026  
 **Status:** corrected analytical derivation plus finite-dimensional regression benchmark; not interval-validated and not a continuum-FEM certificate  
 **Branch:** `research/movingspace-sens-002-certified-estimator`
@@ -197,7 +197,23 @@ The benchmark separately checks:
 
 Finite differences are regression diagnostics only. They are not used to construct either residual bound.
 
-## 5. Scope and limitations
+## 5. Exact-rational validation for frozen binary inputs
+
+The branch now includes \`src/movingspace/validated_residual.py\`. It interprets each supplied IEEE-754 matrix/vector entry as its exact binary rational using \`Fraction.from_float\`, then performs the residual and inverse calculations with exact rational arithmetic.
+
+For symmetric positive-definite \(A\), the implementation verifies positive definiteness by exact rational \(LDL^T\) pivots. It computes the dual residual quadratic forms exactly. To avoid a floating-point eigenvalue computation, it uses
+
+\[
+\|A^{-1/2}A'A^{-1/2}\|_2
+\leq \|A^{-1}\|_2\|A'\|_2
+\leq \|A^{-1}\|_\infty\|A'\|_F.
+\]
+
+The inverse infinity norm is computed exactly. The Frobenius norm and dual norms are returned as rational upper bounds using integer-square-root rounding. Thus the resulting sensitivity bound is an exact-rational upper bound for the finite-dimensional problem whose matrix and vector entries are the supplied binary floats.
+
+**Important boundary:** this validates the algebraic certificate for frozen binary inputs. It does not yet enclose roundoff or modelling error in the earlier geometry-to-stiffness assembly, nor does it certify that the supplied \(A'\) encloses the derivative of the underlying real-valued geometric model. A full geometry-to-matrix interval enclosure remains a separate milestone.
+
+## 6. Scope and limitations
 
 This result is a candidate foundation for a certified estimator, not yet a complete research certificate.
 
@@ -208,7 +224,7 @@ This result is a candidate foundation for a certified estimator, not yet a compl
 - If supports change their constrained index set, a differentiable fixed-reference pullback or a separate transfer theorem is required. The present benchmark has fixed support topology and a differentiable nonzero lifting.
 - If \(A\) is nonsymmetric, indefinite, or loses coercivity, this theorem does not apply as stated.
 
-## 6. Evidence status and next gates
+## 7. Evidence status and next gates
 
 | Item | Status |
 |---|---|
@@ -217,8 +233,8 @@ This result is a candidate foundation for a certified estimator, not yet a compl
 | Moving trial-space derivative | Implemented in benchmark oracle; reduced sensitivity equation explicitly includes the basis-motion stiffness term |
 | Nonzero support/lifting derivative | Included in benchmark |
 | Analytic truss stiffness derivative | Implemented; finite-difference regression test added |
-| Sensitivity bound numerical regression | Test added; execution pending |
-| Validated interval arithmetic | Not implemented |
+| Sensitivity bound numerical regression | Passed in prior CI; exact-rational regression added |
+| Exact-rational validation of frozen binary matrix inputs | Implemented; CI verification pending |
 | Continuum-FEM CRE/residual estimator | Not implemented |
 | Uniform parameter-interval certificate | Not implemented |
 | Lean formalization | Deferred until estimator contract is frozen |
@@ -227,7 +243,7 @@ This result is a candidate foundation for a certified estimator, not yet a compl
 
 1. Execute tests and CI on this branch; correct any implementation defects.
 2. Independently audit the residual theorem and benchmark assembly.
-3. Add interval-enclosed SPD and residual calculations to convert floating-point regression into a validated pointwise certificate.
+3. Extend exact-rational validation upstream to geometry and stiffness assembly, or add outward-rounded interval enclosures for all assembly operations.
 4. Develop uniform-in-parameter bounds over an admissible interval.
 5. Replace the finite-dimensional full-truss residual with a continuum-FEM-compatible equilibrated/CRE estimator before making a continuum structural certification claim.
 6. Only then formalize the theorem and estimator contracts in Lean and integrate the certificate schema into CAL.
