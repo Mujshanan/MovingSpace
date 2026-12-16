@@ -25,7 +25,7 @@ jobs:
         run: lake build
       - name: Reject proof holes
         run: |
-          if grep -R -n -E '\\b(sorry|admit)\\b' MovingSpaceCAP; then
+          if grep -R -n -E '\b(sorry|admit)\b' MovingSpaceCAP; then
             echo "Unfinished proof term detected."
             exit 1
           fi
