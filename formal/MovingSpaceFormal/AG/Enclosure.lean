@@ -15,9 +15,9 @@ theorem natOutcomeGap_le_of_bounded {a b cap : Nat}
     natOutcomeGap a b ≤ cap := by
   unfold natOutcomeGap
   by_cases hab : a ≤ b
-  · simp [hab]
+  · rw [if_pos hab]
     exact Nat.le_trans (Nat.sub_le b a) hb
-  · simp [hab]
+  · rw [if_neg hab]
     exact Nat.le_trans (Nat.sub_le a b) ha
 
 /--
