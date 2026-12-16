@@ -52,10 +52,13 @@ theorem pass_sound {State : Type} (c : DecisionCertificate State)
     (h : classify c = Verdict.pass) :
     c.diameter ≤ c.tolerance := by
   by_cases hu : c.upper ≤ c.tolerance
-  · exact Nat.le_trans c.diameter_le_upper hu
+  · rw [classify, if_pos hu] at h
+    exact Nat.le_trans c.diameter_le_upper hu
   · by_cases hl : c.tolerance < c.lower
-    · simp [classify, hu, hl] at h
-    · simp [classify, hu, hl] at h
+    · rw [classify, if_neg hu, if_pos hl] at h
+      cases h
+    · rw [classify, if_neg hu, if_neg hl] at h
+      cases h
 
 /--
 FAIL soundness: a certified lower bound above tolerance yields two admissible
@@ -66,10 +69,13 @@ theorem fail_sound {State : Type} (c : DecisionCertificate State)
     ∃ x y, c.admissible x ∧ c.admissible y ∧
       c.tolerance < c.outcomeGap x y := by
   by_cases hu : c.upper ≤ c.tolerance
-  · simp [classify, hu] at h
+  · rw [classify, if_pos hu] at h
+    cases h
   · by_cases hl : c.tolerance < c.lower
-    · exact c.fail_witness hl
-    · simp [classify, hu, hl] at h
+    · rw [classify, if_neg hu, if_pos hl] at h
+      exact c.fail_witness hl
+    · rw [classify, if_neg hu, if_neg hl] at h
+      cases h
 
 /--
 ABSTAIN semantics: the available certificate establishes neither the PASS
@@ -81,9 +87,11 @@ theorem abstain_not_certified {State : Type}
     (h : classify c = Verdict.abstain) :
     ¬ c.upper ≤ c.tolerance ∧ ¬ c.tolerance < c.lower := by
   by_cases hu : c.upper ≤ c.tolerance
-  · simp [classify, hu] at h
+  · rw [classify, if_pos hu] at h
+    cases h
   · by_cases hl : c.tolerance < c.lower
-    · simp [classify, hu, hl] at h
+    · rw [classify, if_neg hu, if_pos hl] at h
+      cases h
     · exact ⟨hu, hl⟩
 
 /-- The decision rule always returns exactly one of the three verdicts. -/
@@ -93,14 +101,12 @@ theorem classify_complete {State : Type}
     classify c = Verdict.fail ∨
     classify c = Verdict.abstain := by
   by_cases hu : c.upper ≤ c.tolerance
-  · left
-    simp [classify, hu]
+  · rw [classify, if_pos hu]
+    exact Or.inl rfl
   · by_cases hl : c.tolerance < c.lower
-    · right
-      left
-      simp [classify, hu, hl]
-    · right
-      right
-      simp [classify, hu, hl]
+    · rw [classify, if_neg hu, if_pos hl]
+      exact Or.inr (Or.inl rfl)
+    · rw [classify, if_neg hu, if_neg hl]
+      exact Or.inr (Or.inr rfl)
 
 end MovingSpaceFormal.AG
