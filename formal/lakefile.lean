@@ -3,4 +3,5 @@ open Lake DSL
 
 package moving_space_formal
 
-lean_lib MovingSpaceFormal
+lean_lib MovingSpaceFormal where
+  roots := #[`MovingSpaceFormal]
