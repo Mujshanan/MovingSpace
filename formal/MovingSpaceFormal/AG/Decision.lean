@@ -10,12 +10,13 @@ inductive Verdict where
 /--
 A bounded, natural-number model of an AG decision certificate.
 
-This first module deliberately uses Nat so the decision logic can be
-formalized using Lean core, without Mathlib or analytic machinery.
-The field `diameter` represents the true outcome diameter for the declared
-fibre. Establishing that representation is a later fibre/enclosure obligation.
-The Nat model is a first executable logic layer, not yet the general real-valued
-engineering theorem.
+The field `diameter` is characterized as the least natural-number upper
+bound of all outcome gaps on the admissible fibre. This makes the connection
+between the declared fibre and its diameter explicit, rather than treating
+the diameter as an unconstrained input.
+
+This is a first Lean-core model. The general real-valued and potentially
+unbounded engineering case remains a later extension.
 -/
 structure DecisionCertificate (State : Type) where
   diameter : Nat
@@ -25,8 +26,17 @@ structure DecisionCertificate (State : Type) where
   admissible : State → Prop
   outcomeGap : State → State → Nat
   fibre_nonempty : ∃ x, admissible x
+  /-- Every admissible outcome gap is bounded by the declared diameter. -/
+  diameter_upper_bound :
+    ∀ x y, admissible x → admissible y → outcomeGap x y ≤ diameter
+  /-- The declared diameter is the least natural-number upper bound. -/
+  diameter_le_of_upper_bound :
+    ∀ n, (∀ x y, admissible x → admissible y → outcomeGap x y ≤ n) →
+      diameter ≤ n
   lower_le_diameter : lower ≤ diameter
-  diameter_le_upper : diameter ≤ upper
+  /-- The certificate's proposed upper bound covers every admissible pair. -/
+  upper_is_upper_bound :
+    ∀ x y, admissible x → admissible y → outcomeGap x y ≤ upper
   /--
   Constructive FAIL obligation: whenever the certified lower bound exceeds
   tolerance, provide two admissible states whose outcome gap exceeds it.
@@ -45,15 +55,16 @@ def classify {State : Type} (c : DecisionCertificate State) : Verdict :=
     Verdict.abstain
 
 /--
-PASS soundness: a certified upper bound below tolerance implies that the
-true outcome diameter is below or equal to tolerance.
+PASS soundness: a certified upper enclosure of all admissible outcome gaps
+below tolerance implies that the true fibre diameter is below tolerance.
 -/
 theorem pass_sound {State : Type} (c : DecisionCertificate State)
     (h : classify c = Verdict.pass) :
     c.diameter ≤ c.tolerance := by
   by_cases hu : c.upper ≤ c.tolerance
   · rw [classify, if_pos hu] at h
-    exact Nat.le_trans c.diameter_le_upper hu
+    exact Nat.le_trans
+      (c.diameter_le_of_upper_bound c.upper c.upper_is_upper_bound) hu
   · by_cases hl : c.tolerance < c.lower
     · rw [classify, if_neg hu, if_pos hl] at h
       cases h
