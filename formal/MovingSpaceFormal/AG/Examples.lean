@@ -40,15 +40,14 @@ def passCertificate : DecisionCertificate Bool where
   diameter_le_of_upper_bound := by
     intro n _h
     exact Nat.zero_le n
-  lower_le_diameter := Nat.zero_le _
   upper_is_upper_bound := by
     intro x y hx hy
     subst x
     subst y
     simp [toyGap, toyOutcome]
-  fail_witness := by
-    intro h
-    simp at h
+  lower_witness := by
+    refine ⟨true, true, rfl, rfl, ?_⟩
+    simp [toyGap, toyOutcome]
 
 /--
 FAIL fixture: both states are admissible and their outcomes differ by 3,
@@ -69,12 +68,10 @@ def failCertificate : DecisionCertificate Bool where
     intro n hbound
     have h := hbound true false trivial trivial
     simpa [toyGap, toyOutcome] using h
-  lower_le_diameter := Nat.le_refl _
   upper_is_upper_bound := by
     intro x y _hx _hy
     cases x <;> cases y <;> simp [toyGap, toyOutcome]
-  fail_witness := by
-    intro _h
+  lower_witness := by
     refine ⟨true, false, trivial, trivial, ?_⟩
     simp [toyGap, toyOutcome]
 
@@ -97,13 +94,12 @@ def abstainCertificate : DecisionCertificate Bool where
     intro n hbound
     have h := hbound true false trivial trivial
     simpa [toyGap, toyOutcome] using h
-  lower_le_diameter := by decide
   upper_is_upper_bound := by
     intro x y _hx _hy
     cases x <;> cases y <;> simp [toyGap, toyOutcome]
-  fail_witness := by
-    intro h
-    simp at h
+  lower_witness := by
+    refine ⟨true, false, trivial, trivial, ?_⟩
+    simp [toyGap, toyOutcome]
 
 /-- The singleton fixture produces PASS. -/
 theorem pass_example :
