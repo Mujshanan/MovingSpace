@@ -520,32 +520,84 @@ The result provides an analytical foundation for a sensitivity-error estimation 
 
 ---
 
-## References and related work — completion required before submission
+## 9. Related work and positioning
 
-The final manuscript must include a systematic, accurately checked literature review covering:
+The relevant literature falls into three overlapping areas: a posteriori bounds for sensitivity derivatives, evolving finite element spaces and ALE formulations, and guaranteed a posteriori error estimation. These areas establish important prior art. The present result must be positioned as a narrowly scoped closure-based decomposition, not as the first work on sensitivity-error bounds or moving finite element spaces.
 
-1. classical finite element a priori and a posteriori error analysis;
-2. sensitivity analysis and differentiability of parameter-dependent variational problems;
-3. ALE formulations and moving-domain pullbacks;
-4. moving and parameter-dependent approximation spaces;
-5. dual-weighted residual methods for quantities of interest and sensitivities;
-6. reliable local and global residual estimators;
-7. formal verification of numerical analysis and computer-assisted proofs.
+### 9.1 A posteriori bounds for sensitivity derivatives
 
-**No references are fabricated in this draft.** Bibliographic entries, precise comparisons and a claim-by-claim novelty assessment must be added after source-level review. The final paper must distinguish the present closure-based estimate from established projection, Galerkin sensitivity and ALE results.
+A particularly important predecessor is Lewis, Patera and Peraire (2000), who developed a posteriori finite element bounds for sensitivity derivatives of PDE outputs. Their work explicitly treats error bounds and adaptive procedures for sensitivity derivatives, including rigorous upper and lower bounds in a one-dimensional coercive model problem. This is direct prior art and rules out broad novelty claims such as “the first certified sensitivity-error bound for FEM” or “the first a posteriori sensitivity analysis.” The present manuscript must compare its theorem with their sensitivity-output formulation, assumptions, constants, and discrete/continuous sensitivity treatment before asserting novelty.
+
+The distinction currently visible in the present formulation is that Theorem 3.1 is an abstract Hilbert-space estimate for the derivative of the full Galerkin error, with a possibly nonclosed linear trial space replaced by its closure. It separates the projection of the sensitivity error onto that closure from the orthogonal-complement component of the continuous solution derivative. Whether this is genuinely new relative to the earlier sensitivity-bound framework remains to be established by a full equation-level comparison, not inferred from differences in notation.
+
+### 9.2 Goal-oriented and residual-based error estimation
+
+Becker and Rannacher's optimal-control approach to a posteriori error estimation provides the standard dual-weighted-residual framework for goal quantities. It combines Galerkin orthogonality with adjoint sensitivity factors and local residuals. Grätsch and Bathe review practical a posteriori techniques and emphasize that many commonly used practical estimators are not mathematically proven bounds. Chamoin and Legoll provide a more recent systematic review of computable and mathematically certified FEM error bounds, including equilibrium, residual, recovery and duality-based methods. These works motivate the strict distinction in this manuscript between a theorem, an estimator, and a certified numerical upper bound.
+
+The present estimate is not a replacement for equilibrated-flux or dual-weighted-residual estimators. Such estimators may be needed to produce reliable upper bounds for the primal-error and derivative-complement quantities appearing in (6.1). The theorem supplies a decomposition into which such independently justified bounds may be inserted.
+
+### 9.3 Evolving and moving finite element spaces
+
+Elliott and Ranner develop an abstract theory for continuous-in-time evolving finite element spaces on evolving domains, including material derivatives, transport formulae and error estimates for evolving bulk and surface problems. Their work establishes substantial prior art for evolving FE spaces and ALE-type formulations. The present manuscript's fixed-reference assumption A4-c is more restrictive than a general evolving-space treatment: it assumes exact pullback to one reference trial space. Consequently, this paper does not claim to solve arbitrary moving-mesh, remeshing, or dimension-changing trial-space problems.
+
+The moving-domain diffusion calculation in Section 4 is a specialization of the standard pullback machinery. Its role is to make the derivative-form constant in A3 explicit and to provide a reproducible test case. The coefficient derivative itself is not presented as a new shape-calculus result.
+
+### 9.4 Provisional novelty assessment
+
+| Candidate claim | Assessment |
+|---|---|
+| First a posteriori bound for FEM sensitivity derivatives | **Not claimable**; Lewis, Patera and Peraire (2000) are direct prior art |
+| First theory of evolving finite element spaces | **Not claimable**; Elliott and Ranner (2021) provide broad evolving-space theory |
+| New general theory for arbitrary remeshing or dimension-changing spaces | **Not established**; explicitly outside A4-c |
+| Closure-based estimate for the derivative of the full Galerkin error on a possibly nonclosed trial space | **Candidate contribution**; requires exact comparison with prior sensitivity-bound literature |
+| Orthogonal root-sum-square decomposition into in-space and complement components | **Candidate contribution**; its novelty and usefulness require comparison and a nontrivial example |
+| Moving-domain scalar diffusion pullback derivative | Standard specialization; not a standalone novelty claim |
+| Formally verified theorem and certified estimator implementation | Future evidence target; neither is currently complete |
+
+The manuscript's publication decision should depend on the equation-level novelty audit. If the closure-based theorem is a direct corollary or restatement of existing sensitivity bounds, the contribution must be reframed around a genuinely new extension, such as a carefully proved moving-space decomposition, or the paper should not be submitted as a standalone theorem paper.
+
+---
+
+## 10. Conclusions
+
+A closure-based sensitivity-error estimate has been derived for parameter-dependent Galerkin approximations on a fixed reference Hilbert space. Under operator-norm differentiability, strong differentiability of the solution paths, a localized derivative-form bound and exact pulled-back Galerkin orthogonality, the sensitivity error satisfies
+\[
+\|\dot e\|_{b_0}
+\leq
+\sqrt{\beta^2\delta_{0,V}^{\,2}+\bar\delta_1^{\,2}}.
+\]
+The proof uses closure extension of Galerkin orthogonality, a projection estimate for the in-space component, and an exact identity for the orthogonal-complement component. A moving-domain scalar-diffusion specialization identifies the full derivative of the pulled-back coefficient tensor.
+
+The result provides an analytical structure for a sensitivity-error estimation programme. However, prior work already addresses a posteriori bounds for sensitivity derivatives and evolving finite element spaces. The precise novelty of the closure-based decomposition must therefore be established by direct mathematical comparison. Formal proof verification, numerical benchmark execution and the construction of certified estimator inputs remain necessary before the framework can be described as computationally certified.
+
+---
+
+## References
+
+[1] R. M. Lewis, A. T. Patera, and J. Peraire, “A posteriori finite element bounds for sensitivity derivatives of partial-differential-equation outputs,” *Finite Elements in Analysis and Design*, 34(3–4), 271–290, 2000. https://doi.org/10.1016/S0168-874X(99)00043-8.
+
+[2] R. Becker and R. Rannacher, “An optimal control approach to a posteriori error estimation in finite element methods,” *Acta Numerica*, 10, 1–102, 2001. https://doi.org/10.1017/S0962492901000010.
+
+[3] C. M. Elliott and T. Ranner, “A unified theory for continuous-in-time evolving finite element space approximations to partial differential equations in evolving domains,” *IMA Journal of Numerical Analysis*, 41(3), 1696–1845, 2021. https://doi.org/10.1093/imanum/draa062.
+
+[4] T. Grätsch and K.-J. Bathe, “A posteriori error estimation techniques in practical finite element analysis,” *Computers & Structures*, 83(4–5), 235–265, 2005. https://doi.org/10.1016/j.compstruc.2004.08.011.
+
+[5] L. Chamoin and F. Legoll, “An introductory review on a posteriori error estimation in finite element computations,” *SIAM Review*, 65(4), 963–1028, 2023. https://doi.org/10.1137/21M1464841.
 
 ---
 
 ## Author's completion checklist
 
 - [ ] Freeze notation and theorem statement against the canonical theorem record.
+- [ ] Complete an equation-level comparison with Lewis, Patera and Peraire (2000), including their continuous/discrete sensitivity definitions and bound assumptions.
+- [ ] Determine whether Theorem 3.1 is genuinely new, a useful reformulation, or a corollary of existing work.
 - [ ] Independently audit A1–A4-c and every closure/differentiation step.
 - [ ] Complete the Lean proof in a pinned environment; record axioms and build output.
 - [ ] Implement the one-dimensional moving-domain benchmark.
 - [ ] Run complete finite-difference and quadrature sweeps.
 - [ ] Add a nontrivial discrete sensitivity-error study with all bound components reported.
 - [ ] Establish reliable upper bounds for every estimator input before using the word “certified”.
-- [ ] Complete literature review and novelty matrix.
+- [ ] Expand the literature review to sensitivity analysis, shape calculus, ALE, evolving spaces, and guaranteed estimator construction.
 - [ ] Add reproducibility manifest, software versions, data provenance and scripts.
 - [ ] Select a target journal only after the contribution and evidence package are mature.
 - [ ] Obtain independent technical review before submission.
