@@ -2,39 +2,45 @@
 
 ## Scope
 
-The Lean project pins Lean 4.19.0 and Mathlib 4.19.0. The proof work is
+The Lean project pins Lean 4.19.0 and Mathlib 4.19.0. The formalization is
 finite-dimensional and algebraic. It excludes PDE regularity, coercivity,
 continuum Galerkin orthogonality, floating-point roundoff, and engineering
 model validity.
 
-## Current formal proof components
+## Componentwise rectangular calculus now added
 
-The file contains two layers:
+The file now includes finite-sum definitions and derivative lemmas for the
+producer-shaped rectangular objects:
 
-1. **Square-matrix algebra lemmas** for the differentiated system, three-factor
-   product, reduced-load pattern, and reconstructed-state pattern. These use
-   the standard derivative rule within a single square-matrix normed algebra.
-2. **A componentwise vector-action lemma.** The function
-   `matrixAction K q i = ∑ j, K i j * q j` explicitly expands matrix-vector
-   action into finite scalar sums. The theorem
-   `differentiated_matrix_action_component` differentiates this sum using
-   entrywise derivatives. The theorem
-   `differentiated_vector_system_component` then proves, component by
-   component, the differentiated identity for K(t)q(t)=r(t).
+- `reducedOperatorEntry`: an entry of W A V for W : m×n, A : n×n,
+  V : n×m.
+- `differentiated_reduced_operator_entry`: entrywise product-rule expansion
+  of W A V using finite sums.
+- `differentiated_transpose_entry`: derivative of Vᵀ is the transpose of
+  the entrywise derivative of V.
+- `reducedLoadEntry`: an entry of W(f - A g).
+- `differentiated_reduced_load_entry`: entrywise derivative of the reduced
+  load, with f and g represented as coordinate functions.
+- `differentiated_reconstructed_state_entry`: coordinatewise derivative
+  of u = g + V q.
+- `differentiated_matrix_action_component` and
+  `differentiated_vector_system_component`: componentwise derivative of
+  Kq = r and its differentiated identity.
 
-The componentwise vector theorem is the correct finite-dimensional vector
-shape for the reduced-system identity. It avoids incorrectly applying the
-same-normed-algebra multiplication rule to rectangular matrix products.
+The formulas use scalar real multiplication and finite sums. They avoid
+misapplying a same-normed-algebra product rule to rectangular matrices.
 
 ## Remaining formal obligations
 
-1. Prove rectangular reduced-operator and reduced-load derivative formulas
-   componentwise, including the transpose relation W(t)=V(t)ᵀ.
+1. Connect the abstract test map W to Vᵀ in the full reduced-system theorem,
+   using the transpose derivative lemma and the corresponding matrix-entry
+   identities.
 2. Prove local invertibility of K(t) near t0 from continuity and
    invertibility at t0.
-3. Prove differentiability of q(t)=K(t)⁻¹r(t), rather than assuming it.
-4. Prove the reconstructed-state formula componentwise:
-   `udot = gdot + Vdot*q + V*qdot`.
+3. Prove differentiability of q(t)=K(t)⁻¹r(t), rather than assuming it in the
+   differentiated-system identity.
+4. Assemble the entrywise lemmas into one theorem with the producer's exact
+   data structures and hypotheses.
 5. Compile with the pinned Lean/Mathlib toolchain, inspect the axiom report,
    and verify there are no proof holes.
 
