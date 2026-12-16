@@ -1,8 +1,8 @@
 # MOVINGSPACE-SENS-002 — Residual-Based Sensitivity Certificate for a Moving-Space Truss
 
-**Version:** 0.1  
+**Version:** 0.2  
 **Date:** 16 December 2026  
-**Status:** analytical derivation plus finite-dimensional regression benchmark; not interval-validated and not a continuum-FEM certificate  
+**Status:** corrected analytical derivation plus finite-dimensional regression benchmark; not interval-validated and not a continuum-FEM certificate  
 **Branch:** `research/movingspace-sens-002-certified-estimator`
 
 ## 1. Objective
@@ -55,13 +55,15 @@ x'_{h,\theta}=B'_\theta q_\theta+B_\theta q'_	heta.
 Differentiating the reduced Galerkin equation gives
 
 \[
-(B_\theta^TA_\theta B_\theta)q'_	heta
-=
-B_\theta'^T r_\theta
--B_\theta^T(A'_	heta x_{h,\theta}-F'_	heta),
+\begin{aligned}
+(B_\theta^TA_\theta B_\theta)q'_\theta
+={}&B_\theta'^T r_\theta
+-B_\theta^TA_\theta B'_\theta q_\theta\\
+&-B_\theta^T(A'_\theta x_{h,\theta}-F'_\theta),
+\end{aligned}
 \]
 
-where \(r_\theta=F_\theta-A_\theta x_{h,\theta}\). This equation retains both trial-space motion and the support/lifting derivative in \(F'\).
+where \(r_\theta=F_\theta-A_\theta x_{h,\theta}\). The middle term is essential: it arises because the trial basis itself moves inside the derivative of \(A_\theta x_{h,\theta}\). Omitting it would produce an incorrect reduced sensitivity equation. The implementation below differentiates the complete reduced matrix and right-hand side and therefore includes this term. The formula retains both trial-space motion and the support/lifting derivative in \(F'\).
 
 ## 3. Residual-based estimator theorem
 
@@ -212,7 +214,7 @@ This result is a candidate foundation for a certified estimator, not yet a compl
 |---|---|
 | Residual identity (1) | Proved algebraically under SPD assumption |
 | Sensitivity bound (2) | Proved algebraically under stated assumptions |
-| Moving trial-space derivative | Implemented in benchmark oracle |
+| Moving trial-space derivative | Implemented in benchmark oracle; reduced sensitivity equation explicitly includes the basis-motion stiffness term |
 | Nonzero support/lifting derivative | Included in benchmark |
 | Analytic truss stiffness derivative | Implemented; finite-difference regression test added |
 | Sensitivity bound numerical regression | Test added; execution pending |
