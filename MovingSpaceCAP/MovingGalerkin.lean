@@ -140,4 +140,159 @@ theorem differentiated_vector_system_component
   exact hsys.unique hr
 
 
+
+/-- Entry of the rectangular reduced operator W A V. -/
+def reducedOperatorEntry {m n : ℕ}
+    (W : Matrix (Fin m) (Fin n) ℝ)
+    (A : Matrix (Fin n) (Fin n) ℝ)
+    (V : Matrix (Fin n) (Fin m) ℝ)
+    (i l : Fin m) : ℝ :=
+  ∑ j : Fin n, W i j * (∑ k : Fin n, A j k * V k l)
+
+/-- Entrywise derivative of a transpose is the transpose of the entrywise derivative. -/
+theorem differentiated_transpose_entry
+    {m n : ℕ}
+    (V Vdot : ℝ → Matrix (Fin n) (Fin m) ℝ)
+    (t₀ : ℝ) (i : Fin m) (j : Fin n)
+    (hV : HasDerivAt (fun t => V t j i) (Vdot t₀ j i) t₀) :
+    HasDerivAt (fun t => (V t).transpose i j)
+      (Vdot t₀ j i) t₀ := by
+  simpa using hV
+
+/--
+Differentiate each entry of the rectangular reduced operator W A V.
+The result is written as nested finite sums, so all matrix dimensions remain
+explicit and every scalar product rule is performed in ℝ.
+-/
+theorem differentiated_reduced_operator_entry
+    {m n : ℕ}
+    (W Wdot : ℝ → Matrix (Fin m) (Fin n) ℝ)
+    (A Adot : ℝ → Matrix (Fin n) (Fin n) ℝ)
+    (V Vdot : ℝ → Matrix (Fin n) (Fin m) ℝ)
+    (t₀ : ℝ) (i l : Fin m)
+    (hW : ∀ a b, HasDerivAt (fun t => W t a b) (Wdot t₀ a b) t₀)
+    (hA : ∀ a b, HasDerivAt (fun t => A t a b) (Adot t₀ a b) t₀)
+    (hV : ∀ a b, HasDerivAt (fun t => V t a b) (Vdot t₀ a b) t₀) :
+    HasDerivAt (fun t => reducedOperatorEntry (W t) (A t) (V t) i l)
+      (∑ j : Fin n,
+        (Wdot t₀ i j * (∑ k : Fin n, A t₀ j k * V t₀ k l) +
+         W t₀ i j * (∑ k : Fin n,
+           (Adot t₀ j k * V t₀ k l + A t₀ j k * Vdot t₀ k l)))) t₀ := by
+  have hinner :
+      ∀ j ∈ Finset.univ,
+        HasDerivAt
+          (fun t => ∑ k : Fin n, A t j k * V t k l)
+          (∑ k : Fin n,
+            (Adot t₀ j k * V t₀ k l + A t₀ j k * Vdot t₀ k l)) t₀ := by
+    intro j hj
+    have hterms :
+        ∀ k ∈ Finset.univ,
+          HasDerivAt (fun t => A t j k * V t k l)
+            (Adot t₀ j k * V t₀ k l + A t₀ j k * Vdot t₀ k l) t₀ := by
+      intro k hk
+      exact (hA j k).mul (hV k l)
+    exact HasDerivAt.fun_sum hterms
+  have houter :
+      ∀ j ∈ Finset.univ,
+        HasDerivAt
+          (fun t => W t i j * (∑ k : Fin n, A t j k * V t k l))
+          (Wdot t₀ i j * (∑ k : Fin n, A t₀ j k * V t₀ k l) +
+           W t₀ i j * (∑ k : Fin n,
+             (Adot t₀ j k * V t₀ k l + A t₀ j k * Vdot t₀ k l))) t₀ := by
+    intro j hj
+    exact (hW i j).mul (hinner j hj)
+  have hsum := HasDerivAt.fun_sum houter
+  simpa [reducedOperatorEntry] using hsum
+
+/-- Entry of the rectangular reduced load W(f - A g). -/
+def reducedLoadEntry {m n : ℕ}
+    (W : Matrix (Fin m) (Fin n) ℝ)
+    (A : Matrix (Fin n) (Fin n) ℝ)
+    (f g : Fin n → ℝ)
+    (i : Fin m) : ℝ :=
+  ∑ j : Fin n, W i j * (f j - ∑ k : Fin n, A j k * g k)
+
+/--
+Differentiate each coordinate of the rectangular reduced load W(f - A g),
+using finite scalar sums.
+-/
+theorem differentiated_reduced_load_entry
+    {m n : ℕ}
+    (W Wdot : ℝ → Matrix (Fin m) (Fin n) ℝ)
+    (A Adot : ℝ → Matrix (Fin n) (Fin n) ℝ)
+    (f fdot g gdot : ℝ → Fin n → ℝ)
+    (t₀ : ℝ) (i : Fin m)
+    (hW : ∀ a b, HasDerivAt (fun t => W t a b) (Wdot t₀ a b) t₀)
+    (hA : ∀ a b, HasDerivAt (fun t => A t a b) (Adot t₀ a b) t₀)
+    (hf : ∀ a, HasDerivAt (fun t => f t a) (fdot t₀ a) t₀)
+    (hg : ∀ a, HasDerivAt (fun t => g t a) (gdot t₀ a) t₀) :
+    HasDerivAt (fun t => reducedLoadEntry (W t) (A t) (f t) (g t) i)
+      (∑ j : Fin n,
+        (Wdot t₀ i j * (f t₀ j - ∑ k : Fin n, A t₀ j k * g t₀ k) +
+         W t₀ i j * (fdot t₀ j -
+           ∑ k : Fin n,
+             (Adot t₀ j k * g t₀ k + A t₀ j k * gdot t₀ k)))) t₀ := by
+  have hAg :
+      ∀ j ∈ Finset.univ,
+        HasDerivAt
+          (fun t => ∑ k : Fin n, A t j k * g t k)
+          (∑ k : Fin n,
+            (Adot t₀ j k * g t₀ k + A t₀ j k * gdot t₀ k)) t₀ := by
+    intro j hj
+    have hterms :
+        ∀ k ∈ Finset.univ,
+          HasDerivAt (fun t => A t j k * g t k)
+            (Adot t₀ j k * g t₀ k + A t₀ j k * gdot t₀ k) t₀ := by
+      intro k hk
+      exact (hA j k).mul (hg k)
+    exact HasDerivAt.fun_sum hterms
+  have hinner :
+      ∀ j ∈ Finset.univ,
+        HasDerivAt
+          (fun t => f t j - ∑ k : Fin n, A t j k * g t k)
+          (fdot t₀ j -
+           ∑ k : Fin n,
+             (Adot t₀ j k * g t₀ k + A t₀ j k * gdot t₀ k)) t₀ := by
+    intro j hj
+    exact (hf j).sub (hAg j hj)
+  have houter :
+      ∀ j ∈ Finset.univ,
+        HasDerivAt
+          (fun t => W t i j *
+            (f t j - ∑ k : Fin n, A t j k * g t k))
+          (Wdot t₀ i j *
+            (f t₀ j - ∑ k : Fin n, A t₀ j k * g t₀ k) +
+           W t₀ i j *
+            (fdot t₀ j -
+             ∑ k : Fin n,
+               (Adot t₀ j k * g t₀ k + A t₀ j k * gdot t₀ k))) t₀ := by
+    intro j hj
+    exact (hW i j).mul (hinner j hj)
+  have hsum := HasDerivAt.fun_sum houter
+  simpa [reducedLoadEntry] using hsum
+
+/-- Entrywise derivative of the reconstructed state g + V q. -/
+theorem differentiated_reconstructed_state_entry
+    {m n : ℕ}
+    (g gdot : ℝ → Fin n → ℝ)
+    (V Vdot : ℝ → Matrix (Fin n) (Fin m) ℝ)
+    (q qdot : ℝ → Fin m → ℝ)
+    (t₀ : ℝ) (i : Fin n)
+    (hg : HasDerivAt (fun t => g t i) (gdot t₀ i) t₀)
+    (hV : ∀ a b, HasDerivAt (fun t => V t a b) (Vdot t₀ a b) t₀)
+    (hq : ∀ b, HasDerivAt (fun t => q t b) (qdot t₀ b) t₀) :
+    HasDerivAt
+      (fun t => g t i + ∑ j : Fin m, V t i j * q t j)
+      (gdot t₀ i + ∑ j : Fin m,
+        (Vdot t₀ i j * q t₀ j + V t₀ i j * qdot t₀ j)) t₀ := by
+  have hterms :
+      ∀ j ∈ Finset.univ,
+        HasDerivAt (fun t => V t i j * q t j)
+          (Vdot t₀ i j * q t₀ j + V t₀ i j * qdot t₀ j) t₀ := by
+    intro j hj
+    exact (hV i j).mul (hq j)
+  have hsum := HasDerivAt.fun_sum hterms
+  have htotal := hg.add hsum
+  simpa using htotal
+
 end MovingSpaceCAP
