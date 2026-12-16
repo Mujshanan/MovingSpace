@@ -1,9 +1,16 @@
-"""MovingSpace: research tools for moving-space sensitivity analysis.
+"""MovingSpace: research tools for moving-space sensitivity analysis."""
 
-The public API is intentionally small while the mathematical contracts and
-verification suite are being established.
-"""
+from .moving_galerkin import (
+    MovingGalerkinProblem,
+    certificate_json,
+    solve_and_certify,
+)
 
 __version__ = "0.1.0.dev0"
 
-__all__ = ["__version__"]
+__all__ = [
+    "__version__",
+    "MovingGalerkinProblem",
+    "certificate_json",
+    "solve_and_certify",
+]
