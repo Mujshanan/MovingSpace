@@ -2,6 +2,7 @@ import MovingSpaceFormal.AG.Examples
 import MovingSpaceFormal.AG.Fibre
 import MovingSpaceFormal.AG.Reuse
 import MovingSpaceFormal.AG.Enclosure
+import MovingSpaceFormal.AG.Acquisition
 
 /-!
 Axiom audit for the first AG decision theorem layer.
@@ -41,3 +42,6 @@ appears in the Lean CI log.
 
 #print axioms MovingSpaceFormal.AG.diameter_monotone_under_fibre_refinement
 #print axioms MovingSpaceFormal.AG.diameter_equal_of_fibre_equivalence
+
+#print axioms MovingSpaceFormal.AG.action_guarantees_robust_closure
+#print axioms MovingSpaceFormal.AG.action_closes_robustly
