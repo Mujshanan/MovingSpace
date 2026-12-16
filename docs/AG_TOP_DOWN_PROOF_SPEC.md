@@ -214,10 +214,12 @@ Implemented modules:
 1. `Fibre.lean`: `EvidenceModel`, the joint physical/evidence-compatible fibre, membership projections, nonemptiness from a witness and an empty-fibre equivalence.
 2. `Decision.lean`: `DecisionCertificate` is parameterized by an `EvidenceModel` and evidence record. Its admissible domain is the evidence fibre, not an unrelated predicate. The diameter is characterized as the least natural-number upper bound of all outcome gaps on that fibre. A constructive pair witnesses the lower bound. PASS, FAIL, ABSTAIN and verdict completeness are proved.
 3. `Examples.lean`: finite two-state fixtures exercise all three verdicts; the FAIL witness belongs to the same evidence fibre.
-4. `Reuse.lean`: proves upper-bound preservation under fibre inclusion, lower-witness preservation under witness admissibility, and the combined CTR inheritance theorem.
-5. `AxiomAudit.lean`: emits the axiom dependencies of the formal results during CI.
+4. `Reuse.lean`: proves upper-bound preservation under fibre inclusion, lower-witness preservation under witness admissibility, the combined CTR inheritance theorem, and exact diameter monotonicity/equality under fibre refinement/equivalence.
+5. `Enclosure.lean`: proves that a uniform scalar-outcome interval over the complete evidence fibre bounds the diameter by the interval width.
+6. `Acquisition.lean`: defines a post-observation evidence-action contract and proves robust closure if every possible observation yields a post-action interval within tolerance.
+7. `AxiomAudit.lean`: emits the axiom dependencies of the formal results during CI.
 
-The pinned `leanprover/lean4:v4.19.0` GitHub Actions build and direct axiom report have passed on the research branch. The four core decision theorems, five fibre lemmas and five CTR inheritance theorems report no axiom dependencies. The concrete verdict fixtures report only Lean's standard `propext` dependency. No `sorryAx`, `Classical.choice` or project-defined axiom appears in the audited declarations.
+The pinned `leanprover/lean4:v4.19.0` GitHub Actions build and direct axiom report have passed on the research branch. The four core decision theorems, five fibre lemmas, seven CTR/refinement theorems and the coarse enclosure theorem report no axiom dependencies. The interval-width and robust acquisition-closure theorems depend on standard Lean `propext` and `Quot.sound` through the `omega` tactic. The concrete verdict fixtures report only Lean's standard `propext` dependency. No `sorryAx`, `Classical.choice` or project-defined axiom appears in the audited declarations.
 
 Build and audit commands, from `formal/`:
 
