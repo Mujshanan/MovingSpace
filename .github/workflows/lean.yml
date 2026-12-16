@@ -38,7 +38,7 @@ jobs:
       - name: Build project and run TrustLedger acceptance tests
         run: |
           source "$HOME/.elan/env"
-          lake build
+          lake build MovingSpaceFormal TrustLedger TrustLedgerAcceptance
         working-directory: formal
 
       - name: Reject unfinished proofs in production Lean modules
