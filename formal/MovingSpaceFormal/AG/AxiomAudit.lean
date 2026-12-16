@@ -38,3 +38,6 @@ appears in the Lean CI log.
 
 #print axioms MovingSpaceFormal.AG.natOutcomeGap_le_interval_width
 #print axioms MovingSpaceFormal.AG.diameter_le_of_uniform_outcome_interval
+
+#print axioms MovingSpaceFormal.AG.diameter_monotone_under_fibre_refinement
+#print axioms MovingSpaceFormal.AG.diameter_equal_of_fibre_equivalence
