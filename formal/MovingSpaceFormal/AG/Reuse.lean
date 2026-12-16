@@ -105,4 +105,51 @@ theorem inherited_fail_sound {State EvidenceOld EvidenceNew : Type}
       old_witness_remains_admissible same_outcome_gap
   exact ⟨x, y, hx, hy, Nat.lt_of_lt_of_le old_fail hgap⟩
 
+
+/--
+Evidence refinement cannot increase the exact fibre diameter when the
+decision outcome metric is unchanged: every pair compatible with the new
+evidence was already compatible with the old evidence.
+-/
+theorem diameter_monotone_under_fibre_refinement
+    {State EvidenceOld EvidenceNew : Type}
+    (oldCert : DecisionCertificate State EvidenceOld)
+    (newCert : DecisionCertificate State EvidenceNew)
+    (new_fibre_subset_old :
+      ∀ x, evidenceFibre newCert.model newCert.evidence x →
+        evidenceFibre oldCert.model oldCert.evidence x)
+    (same_outcome_gap :
+      ∀ x y, newCert.outcomeGap x y = oldCert.outcomeGap x y) :
+    newCert.diameter ≤ oldCert.diameter := by
+  apply newCert.diameter_le_of_upper_bound oldCert.diameter
+  intro x y hx hy
+  rw [same_outcome_gap x y]
+  exact oldCert.diameter_upper_bound x y
+    (new_fibre_subset_old x hx) (new_fibre_subset_old y hy)
+
+/--
+If evidence refinement preserves every old state as well as excluding no
+new state, the two fibres coincide; with an unchanged outcome metric, their
+exact diameters are equal.
+-/
+theorem diameter_equal_of_fibre_equivalence
+    {State EvidenceOld EvidenceNew : Type}
+    (oldCert : DecisionCertificate State EvidenceOld)
+    (newCert : DecisionCertificate State EvidenceNew)
+    (new_fibre_subset_old :
+      ∀ x, evidenceFibre newCert.model newCert.evidence x →
+        evidenceFibre oldCert.model oldCert.evidence x)
+    (old_fibre_subset_new :
+      ∀ x, evidenceFibre oldCert.model oldCert.evidence x →
+        evidenceFibre newCert.model newCert.evidence x)
+    (same_outcome_gap :
+      ∀ x y, newCert.outcomeGap x y = oldCert.outcomeGap x y) :
+    newCert.diameter = oldCert.diameter := by
+  apply Nat.le_antisymm
+  · exact diameter_monotone_under_fibre_refinement
+      oldCert newCert new_fibre_subset_old same_outcome_gap
+  · exact diameter_monotone_under_fibre_refinement
+      newCert oldCert old_fibre_subset_new
+      (fun x y => (same_outcome_gap x y).symm)
+
 end MovingSpaceFormal.AG
