@@ -1,4 +1,5 @@
 import MovingSpaceFormal.AG.Examples
+import MovingSpaceFormal.AG.Fibre
 
 /-!
 Axiom audit for the first AG decision theorem layer.
@@ -17,3 +18,9 @@ appears in the Lean CI log.
 #print axioms MovingSpaceFormal.AG.Examples.fail_example
 #print axioms MovingSpaceFormal.AG.Examples.abstain_example
 #print axioms MovingSpaceFormal.AG.Examples.fail_example_witness
+
+#print axioms MovingSpaceFormal.AG.mem_evidenceFibre_iff
+#print axioms MovingSpaceFormal.AG.fibre_member_physically_admissible
+#print axioms MovingSpaceFormal.AG.fibre_member_evidence_compatible
+#print axioms MovingSpaceFormal.AG.fibre_nonempty_of_witness
+#print axioms MovingSpaceFormal.AG.empty_fibre_iff
