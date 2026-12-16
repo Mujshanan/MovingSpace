@@ -190,8 +190,8 @@ def _certificate_components(theta: float) -> tuple[float, ...]:
         a_dot,
         f,
         f_dot,
-        basis,
-        basis_dot,
+        _basis,
+        _basis_dot,
     ) = data
     full_state, full_sensitivity = _discrete_sensitivity(theta)
     x_h = full_state[free]
