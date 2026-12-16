@@ -14,6 +14,8 @@ This first module deliberately uses Nat so the decision logic can be
 formalized using Lean core, without Mathlib or analytic machinery.
 The field `diameter` represents the true outcome diameter for the declared
 fibre. Establishing that representation is a later fibre/enclosure obligation.
+The Nat model is a first executable logic layer, not yet the general real-valued
+engineering theorem.
 -/
 structure DecisionCertificate (State : Type) where
   diameter : Nat
