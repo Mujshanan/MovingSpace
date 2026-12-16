@@ -1,0 +1,100 @@
+namespace MovingSpaceFormal.AG
+
+/-- The three-valued decision returned by the AG gate. -/
+inductive Verdict where
+  | pass
+  | fail
+  | abstain
+  deriving DecidableEq, Repr
+
+/--
+A bounded, natural-number model of an AG decision certificate.
+
+This first module deliberately uses Nat so that the decision logic can be
+formalized using Lean core, without introducing Mathlib or analytic machinery.
+The field `diameter` represents the true decision-outcome diameter for the
+declared fibre. Establishing that representation is a later fibre/enclosure
+proof obligation.
+-/
+structure DecisionCertificate (State : Type) where
+  diameter : Nat
+  lower : Nat
+  upper : Nat
+  tolerance : Nat
+  admissible : State → Prop
+  outcomeGap : State → State → Nat
+  fibre_nonempty : ∃ x, admissible x
+  lower_le_diameter : lower ≤ diameter
+  diameter_le_upper : diameter ≤ upper
+  /--
+  Constructive FAIL obligation: whenever the certified lower bound exceeds
+  the tolerance, provide two admissible states whose outcome gap exceeds it.
+  -/
+  fail_witness :
+    tolerance < lower →
+      ∃ x y, admissible x ∧ admissible y ∧ tolerance < outcomeGap x y
+
+/-- The AG decision rule, with PASS taking precedence over FAIL. -/
+def classify {State : Type} (c : DecisionCertificate State) : Verdict :=
+  if c.upper ≤ c.tolerance then
+    Verdict.pass
+  else if c.tolerance < c.lower then
+    Verdict.fail
+  else
+    Verdict.abstain
+
+/--
+AG decision soundness, PASS case:
+a certified upper bound below tolerance implies the true diameter is below
+or equal to tolerance.
+-/
+theorem pass_sound {State : Type} (c : DecisionCertificate State)
+    (h : classify c = Verdict.pass) :
+    c.diameter ≤ c.tolerance := by
+  unfold classify at h
+  split_ifs at h with hu hl
+  · exact Nat.le_trans c.diameter_le_upper hu
+  · cases h
+  · cases h
+
+/--
+AG decision soundness, FAIL case:
+a certified lower bound above tolerance yields two admissible states whose
+outcome gap exceeds tolerance.
+-/
+theorem fail_sound {State : Type} (c : DecisionCertificate State)
+    (h : classify c = Verdict.fail) :
+    ∃ x y, c.admissible x ∧ c.admissible y ∧
+      c.tolerance < c.outcomeGap x y := by
+  unfold classify at h
+  split_ifs at h with hu hl
+  · cases h
+  · exact c.fail_witness hl
+  · cases h
+
+/--
+AG abstention semantics:
+ABSTAIN means the available certificate establishes neither the PASS
+inequality nor the FAIL lower-bound inequality. It does not assert that the
+underlying mathematical proposition is itself undecidable or false.
+-/
+theorem abstain_not_certified {State : Type}
+    (c : DecisionCertificate State)
+    (h : classify c = Verdict.abstain) :
+    ¬ c.upper ≤ c.tolerance ∧ ¬ c.tolerance < c.lower := by
+  unfold classify at h
+  split_ifs at h with hu hl
+  · cases h
+  · cases h
+  · exact ⟨hu, hl⟩
+
+/-- The decision rule always returns exactly one of the three verdicts. -/
+theorem classify_complete {State : Type}
+    (c : DecisionCertificate State) :
+    classify c = Verdict.pass ∨
+    classify c = Verdict.fail ∨
+    classify c = Verdict.abstain := by
+  unfold classify
+  split_ifs <;> simp
+
+end MovingSpaceFormal.AG
