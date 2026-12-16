@@ -51,11 +51,11 @@ true outcome diameter is below or equal to tolerance.
 theorem pass_sound {State : Type} (c : DecisionCertificate State)
     (h : classify c = Verdict.pass) :
     c.diameter ≤ c.tolerance := by
-  by_cases hu : c.upper ≤ c.tolerance
+  unfold classify at h
+  split_ifs at h with hu hl
   · exact Nat.le_trans c.diameter_le_upper hu
-  · by_cases hl : c.tolerance < c.lower
-    · simp [classify, hu, hl] at h
-    · simp [classify, hu, hl] at h
+  · cases h
+  · cases h
 
 /--
 FAIL soundness: a certified lower bound above tolerance yields two admissible
@@ -65,11 +65,11 @@ theorem fail_sound {State : Type} (c : DecisionCertificate State)
     (h : classify c = Verdict.fail) :
     ∃ x y, c.admissible x ∧ c.admissible y ∧
       c.tolerance < c.outcomeGap x y := by
-  by_cases hu : c.upper ≤ c.tolerance
-  · simp [classify, hu] at h
-  · by_cases hl : c.tolerance < c.lower
-    · exact c.fail_witness hl
-    · simp [classify, hu, hl] at h
+  unfold classify at h
+  split_ifs at h with hu hl
+  · cases h
+  · exact c.fail_witness hl
+  · cases h
 
 /--
 ABSTAIN semantics: the available certificate establishes neither the PASS
@@ -80,11 +80,11 @@ theorem abstain_not_certified {State : Type}
     (c : DecisionCertificate State)
     (h : classify c = Verdict.abstain) :
     ¬ c.upper ≤ c.tolerance ∧ ¬ c.tolerance < c.lower := by
-  by_cases hu : c.upper ≤ c.tolerance
-  · simp [classify, hu] at h
-  · by_cases hl : c.tolerance < c.lower
-    · simp [classify, hu, hl] at h
-    · exact ⟨hu, hl⟩
+  unfold classify at h
+  split_ifs at h with hu hl
+  · cases h
+  · cases h
+  · exact ⟨hu, hl⟩
 
 /-- The decision rule always returns exactly one of the three verdicts. -/
 theorem classify_complete {State : Type}
@@ -92,15 +92,7 @@ theorem classify_complete {State : Type}
     classify c = Verdict.pass ∨
     classify c = Verdict.fail ∨
     classify c = Verdict.abstain := by
-  by_cases hu : c.upper ≤ c.tolerance
-  · left
-    simp [classify, hu]
-  · by_cases hl : c.tolerance < c.lower
-    · right
-      left
-      simp [classify, hu, hl]
-    · right
-      right
-      simp [classify, hu, hl]
+  unfold classify
+  split_ifs <;> simp
 
 end MovingSpaceFormal.AG
