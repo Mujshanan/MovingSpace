@@ -7,10 +7,10 @@ finite-dimensional and algebraic. It excludes PDE regularity, coercivity,
 continuum Galerkin orthogonality, floating-point roundoff, and engineering
 model validity.
 
-## Componentwise rectangular calculus now added
+## Componentwise rectangular calculus added
 
-The file now includes finite-sum definitions and derivative lemmas for the
-producer-shaped rectangular objects:
+The formalization now contains finite-sum definitions and derivative lemmas
+for the producer-shaped rectangular objects:
 
 - `reducedOperatorEntry`: an entry of W A V for W : m×n, A : n×n,
   V : n×m.
@@ -26,22 +26,21 @@ producer-shaped rectangular objects:
 - `differentiated_matrix_action_component` and
   `differentiated_vector_system_component`: componentwise derivative of
   Kq = r and its differentiated identity.
+- `differentiated_reduced_coordinates`: assembles the rectangular operator
+  and load derivatives into the differentiated reduced-coordinate equation.
 
-The formulas use scalar real multiplication and finite sums. They avoid
-misapplying a same-normed-algebra product rule to rectangular matrices.
+The assembled theorem is conditional on differentiability of q. It derives
+the reduced-coordinate sensitivity equation from the assembled operator/load
+derivatives, but does not yet prove q is differentiable from invertibility.
 
 ## Remaining formal obligations
 
-1. Connect the abstract test map W to Vᵀ in the full reduced-system theorem,
-   using the transpose derivative lemma and the corresponding matrix-entry
-   identities.
+1. Specialize the test map to W(t)=V(t)ᵀ in the assembled theorem, discharging
+   its entrywise derivative hypotheses with the transpose lemma.
 2. Prove local invertibility of K(t) near t0 from continuity and
    invertibility at t0.
-3. Prove differentiability of q(t)=K(t)⁻¹r(t), rather than assuming it in the
-   differentiated-system identity.
-4. Assemble the entrywise lemmas into one theorem with the producer's exact
-   data structures and hypotheses.
-5. Compile with the pinned Lean/Mathlib toolchain, inspect the axiom report,
+3. Prove differentiability of q(t)=K(t)⁻¹r(t), rather than assuming it.
+4. Compile with the pinned Lean/Mathlib toolchain, inspect the axiom report,
    and verify there are no proof holes.
 
 Until these are complete and CI passes, do not label the work CAP-verified.
