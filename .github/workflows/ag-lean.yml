@@ -30,4 +30,6 @@ jobs:
 
       - name: Audit AG theorem axioms
         working-directory: formal
-        run: lake env lean MovingSpaceFormal/AG/AxiomAudit.lean
+        run: |
+          lake build MovingSpaceFormal
+          lake env lean MovingSpaceFormal/AG/AxiomAudit.lean
