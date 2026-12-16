@@ -33,7 +33,11 @@ theorem natOutcomeGap_le_interval_width
     (hb₁ : lower ≤ b) (hb₂ : b ≤ upper) :
     natOutcomeGap a b ≤ upper - lower := by
   unfold natOutcomeGap
-  by_cases hab : a ≤ b <;> omega
+  by_cases hab : a ≤ b
+  · simp [natOutcomeGap, hab]
+    omega
+  · simp [natOutcomeGap, hab]
+    omega
 
 /--
 GHRS-SCALE enclosure lemma: a uniform upper enclosure of the scalar decision
